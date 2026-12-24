@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 import webbrowser
 
 import colony
+import constellation
 import directory_policy
 import verify_folder_trail
 
@@ -31,6 +32,8 @@ VERSION = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip() if (REPO_R
 DEFAULT_MODE = "play-only"
 WORK_ENV_VAR = "SPIDERMAP_ENABLE_WORK"
 EXIT_WORK_DISABLED = 3
+EXIT_PRIVACY_BLOCKED = 4
+CUSTOM_DATA_MAX_BYTES = 10 * 1024 * 1024  # 10 MiB
 
 PLAY_STATIC_ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -504,8 +507,33 @@ def _reject_work_mode(cmd_name):
     return EXIT_WORK_DISABLED
 
 
-def create_play_server(port=8765, host="127.0.0.1"):
+def _load_custom_data(raw_path):
+    """Validate and load a single read-only .json snapshot (<= 10 MiB) for play --data."""
+    raw = str(raw_path or "").strip()
+    if not raw:
+        raise ValueError("invalid_custom_data_path")
+    candidate = Path(raw).expanduser()
+    if candidate.suffix.lower() != ".json":
+        raise ValueError("custom_data_must_be_json")
+    resolved = candidate.resolve(strict=True)
+    info = resolved.stat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("custom_data_not_regular_file")
+    if info.st_size > CUSTOM_DATA_MAX_BYTES:
+        raise ValueError("custom_data_too_large")
+    raw_bytes = resolved.read_bytes()
+    if len(raw_bytes) > CUSTOM_DATA_MAX_BYTES:
+        raise ValueError("custom_data_too_large")
+    parsed = json.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError("custom_data_must_be_object")
+    return json.dumps(parsed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def create_play_server(port=8765, host="127.0.0.1", custom_data_path=None):
     """Create a loopback-only, read-only static HTTP server for pure-play mode."""
+    custom_data_bytes = _load_custom_data(custom_data_path) if custom_data_path is not None else None
+    custom_data_available = custom_data_bytes is not None
 
     class PlayHandler(BaseHTTPRequestHandler):
         def _send(self, code, payload, content_type, head_only=False):
@@ -534,10 +562,18 @@ def create_play_server(port=8765, host="127.0.0.1"):
                         "work_features_enabled": False,
                         "read_only": True,
                         "skins": 9,
+                        "custom_data_available": custom_data_available,
                     },
                     ensure_ascii=False,
                 ).encode("utf-8")
                 self._send(200, body, "application/json; charset=utf-8", head_only=head_only)
+                return
+
+            if path == "/api/custom-data":
+                if custom_data_bytes is None:
+                    self._send(404, b"Not Found\n", "text/plain; charset=utf-8", head_only=head_only)
+                    return
+                self._send(200, custom_data_bytes, "application/json; charset=utf-8", head_only=head_only)
                 return
 
             asset = PLAY_STATIC_ASSETS.get(path)
@@ -573,9 +609,12 @@ def create_play_server(port=8765, host="127.0.0.1"):
     return ThreadingHTTPServer((host, port), PlayHandler)
 
 
-def run_play(port=8765, open_browser=False):
+def run_play(port=8765, open_browser=False, custom_data_path=None):
     try:
-        server = create_play_server(port=port)
+        server = create_play_server(port=port, custom_data_path=custom_data_path)
+    except (ValueError, UnicodeDecodeError, FileNotFoundError, IsADirectoryError) as err:
+        print(f"自定义数据文件校验失败：{type(err).__name__}，请确认传入的是可读的 .json 文件（≤ 10 MiB）。", file=sys.stderr)
+        return 2
     except OSError:
         print(
             f"端口 127.0.0.1:{port} 已被占用。不会关闭其他进程；请改用 --port 指定其他端口，例如：\n"
@@ -585,6 +624,8 @@ def run_play(port=8765, open_browser=False):
         return 1
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"SpiderMap v{VERSION} · 纯娱乐模式（工作与扫盘功能默认关闭）", flush=True)
+    if custom_data_path is not None:
+        print("已挂载单文件只读星图快照：/api/custom-data", flush=True)
     print(f"打开 Web 游乐场：{url}", flush=True)
     print("按 Ctrl+C 退出。", flush=True)
     if open_browser:
@@ -618,8 +659,21 @@ def main(argv=None):
     p_play = sub.add_parser("play", help="启动本地纯娱乐 Web 端（2D/3D 知识图谱 + 9 款小机器人皮肤市场，零扫盘）")
     p_play.add_argument("--port", type=int, default=8765, help="监听环回端口，默认 8765")
     p_play.add_argument("--open", action="store_true", help="启动后自动用默认浏览器打开")
+    p_play.add_argument("--data", default=None, help="可选：挂载单个只读 .json 星图快照（≤ 10 MiB，经 /api/custom-data 提供）")
 
     sub.add_parser("status", help="查看当前默认模式与工作功能开关状态")
+
+    p_exp = sub.add_parser("export-constellation", help="只读导出 2D/3D 星图快照（支持脱敏发布或本地回环预览，无需 --enable-work）")
+    src_group = p_exp.add_mutually_exclusive_group(required=False)
+    src_group.add_argument("--state", default=None, help="包含 foldermap.json 的状态目录")
+    src_group.add_argument("--input", default=None, help="foldermap.json 文件路径")
+    p_exp.add_argument("--kb-registry", default=None, help="可选：KB registry JSON（kb-registry/1.0、{kbs:...} 或简表）")
+    p_exp.add_argument("--out", required=True, help="输出文件路径（.json 或 .js）")
+    p_exp.add_argument("--mode", choices=("sanitize", "local"), default="sanitize", help="sanitize（默认严格白名单脱敏）或 local（仅保留短目录名，不含绝对路径）")
+    p_exp.add_argument("--preset", choices=("constellation", "sample"), default="constellation", help="constellation（轨道 2D/3D 星图，含 native_geometry）或 sample（分区树样本）")
+    p_exp.add_argument("--format", choices=("auto", "json", "js"), default="auto", help="输出格式，默认按 --out 扩展名推断")
+    p_exp.add_argument("--max-nodes", type=int, default=constellation.MAX_NODES_DEFAULT, help="平衡采样最大节点数（20..2000，默认 400）")
+    p_exp.add_argument("--global-name", default=None, help="JS 输出全局变量名（默认 SpiderCustomConstellation）")
 
     p_scan = sub.add_parser("scan", help="虚构示例快照（--demo）或可选只读目录快照（默认关闭，需 --enable-work）")
     target = p_scan.add_mutually_exclusive_group(required=True)
@@ -661,7 +715,21 @@ def main(argv=None):
             )
             return 0
         if args.cmd == "play":
-            return run_play(port=args.port, open_browser=args.open)
+            return run_play(port=args.port, open_browser=args.open, custom_data_path=args.data)
+        if args.cmd == "export-constellation":
+            receipt = constellation.export_constellation(
+                out_path=args.out,
+                state_dir=args.state,
+                input_path=args.input,
+                kb_registry_path=args.kb_registry,
+                mode=args.mode,
+                preset=args.preset,
+                fmt=args.format,
+                max_nodes=args.max_nodes,
+                global_name=args.global_name,
+            )
+            _print_json(receipt)
+            return 0
         if args.cmd == "scan":
             if args.demo:
                 if args.depth is not None or args.limit is not None:
@@ -696,6 +764,13 @@ def main(argv=None):
         elif args.cmd == "verify":
             return verify_folder_trail.main(["--dir", args.state])
         return 0
+    except constellation.PrivacyAuditError as err:
+        rules = sorted({h["rule"] for h in err.hits})
+        print(
+            f"隐私自审未通过（已拒绝写入输出文件，共命中 {len(err.hits)} 处：{', '.join(rules)}）。",
+            file=sys.stderr,
+        )
+        return EXIT_PRIVACY_BLOCKED
     except (OSError, ValueError, RuntimeError) as err:
         print(f"操作失败：{type(err).__name__}，请检查目录范围、权限与参数限制。", file=sys.stderr)
         return 2

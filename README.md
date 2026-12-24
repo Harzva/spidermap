@@ -1,11 +1,11 @@
 # SpiderMap（小蜘蛛）
 
-**12-KB 知识星图、2D / 3D 交互拓扑 & 9 款免费小机器人游乐场（v0.4.0）。**
+**12-KB 知识星图、2D / 3D 交互拓扑 & 9 款免费小机器人游乐场（v0.5.0）。**
 
-默认以 **纯娱乐模式（Pure Play）** 运行——打开浏览器就能漫游 **12-KB Agent OS 知识星图**、**脱敏实扫版图（46,046 目录）** 与 **轻量演示**，带小蜘蛛自由巡游，在皮肤市场拖拽把玩 9 款原创矢量灵体与八足机器人。**所有本机目录扫描、后台监听、Agent 协同等「干活」功能默认全部关闭**，绝不私自碰你的磁盘。
+默认以 **纯娱乐模式（Pure Play）** 运行——打开浏览器就能漫游 **12-KB Agent OS 知识星图**、**脱敏实扫版图（46,046 目录）** 与 **轻量演示**，也可以用 **3 条命令**把自己的本地扫描或 KB 清单变成同样干净的 2D/3D 脱敏星图。**所有本机目录扫描、后台监听、Agent 协同等「干活」功能默认全部关闭**，绝不私自碰你的磁盘。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-191c1d.svg)](LICENSE)
-[![Version: v0.4.0](https://img.shields.io/badge/Version-v0.4.0-2563eb.svg)](VERSION)
+[![Version: v0.5.0](https://img.shields.io/badge/Version-v0.5.0-2563eb.svg)](VERSION)
 [![Mode: Pure Play Default](https://img.shields.io/badge/Mode-Pure%20Play%20Default-2563eb.svg)](https://harzva.github.io/spidermap/#play-mode)
 [![Zero Dependencies](https://img.shields.io/badge/Zero%20Deps-HTML5%20%2B%20Python%203.9%2B-191c1d.svg)](spidermap.py)
 [![Live Playground](https://img.shields.io/badge/Live-GitHub%20Pages-2563eb.svg)](https://harzva.github.io/spidermap/)
@@ -16,7 +16,31 @@
 
 ---
 
-## v0.4.0 新增：三大内置脱敏数据集（一键切换）
+## v0.5.0 新增：3 步生成你自己的 2D/3D 脱敏星图
+
+零第三方依赖，支持 `spidermap.foldermap.v1`、`spider-folder-discovery-v0` 及 `--kb-registry` JSON：
+
+```sh
+# 1. 可选只读扫描（默认关闭，需显式传入 --enable-work；仅看文件夹名，不读文件内容）
+python3 -B spidermap.py colony-init --roots "目录A" --state ./my-map --enable-work
+python3 -B spidermap.py colony-step --state ./my-map --budget 12 --extra 2 --enable-work
+
+# 2. 只读导出脱敏星图（默认 sanitize 严格白名单 + 内置失败即拦截隐私自检，无需 --enable-work）
+python3 -B spidermap.py export-constellation --state ./my-map --out my-starmap.json
+#    或结合 KB 注册表导出可直接发布到 GitHub Pages Fork 的 JS 模块：
+python3 -B spidermap.py export-constellation --kb-registry ./kb-registry.json --out web/kb-constellation.js --global-name SpiderKBConstellation
+
+# 3. 本地纯娱乐直开（也可直接把 my-starmap.json / foldermap.json 拖入「导入 JSON」）
+python3 -B spidermap.py play --data my-starmap.json --open
+```
+
+- **`--mode sanitize`（默认）**：仅保留通用结构词，其余目录映射为 `dir-NNN` / `pkg-NNN` / `kb-topic-NNN`，超过 8 个根自动归并为 ≤8 个 `Zone-A..H`；内置双重解码隐私自检（命中即拒绝写入，退出码 `4`）。
+- **`--mode local`**：仅用于本机环回查看，保留短目录名（仍强制剥离个人主目录、外置卷与 Windows 绝对前缀）。
+- **网页端双向互通**：支持「导入 JSON」（兼容 `export-constellation` JSON、原始 `foldermap.json` 与 `scan --demo` JSON）以及侧栏一键「导出脱敏图」。
+
+---
+
+## 三大内置脱敏数据集（一键切换）
 
 顶部工具栏内置三档零依赖纯前端数据集，2D/3D 视图均即时切换、全 9 款小机器人同步巡游：
 
@@ -40,14 +64,15 @@
 
 ## 默认纯娱乐，不让你「干活」：功能开关边界
 
-SpiderMap v0.4.0 明确区分 **纯娱乐观赏体验** 与 **可选只读建图工具**；后者默认全部关闭，不主动启用就不会访问磁盘、不建后台、不写状态：
+SpiderMap v0.5.0 明确区分 **纯娱乐观赏体验** 与 **可选只读建图工具**；后者默认全部关闭，不主动启用就不会访问磁盘、不建后台、不写状态：
 
 | 能力模块 | 默认状态 | 说明 |
 | :--- | :---: | :--- |
-| **2D / 3D 三档知识图谱（12-KB 知识星图 / 脱敏实扫版图 / 轻量演示）** | **默认开启** | 默认加载 `12-KB 知识星图`，顶部三段切换直达 `脱敏实扫版图` 与 `轻量演示`；支持 2D/3D WebGL 旋转、跨库虚线关联、小地图、足迹收藏与轨迹回放 |
+| **2D / 3D 三档知识图谱 + `play --data` 本地直开** | **默认开启** | 默认加载 `12-KB 知识星图`，顶部三段切换直达 `脱敏实扫版图` 与 `轻量演示`；若使用 `play --data <file.json>` 则自动加载单文件只读星图，支持 2D/3D WebGL、跨库虚线关联、小地图、足迹收藏与轨迹回放 |
+| **只读星图导出（`export-constellation`）与网页「导出脱敏图」** | **默认开启** | 无需 `--enable-work`，默认按严格白名单脱敏并内置失败即拦截隐私自检 |
 | **9 款小机器人 & 灵体皮肤市场** | **默认开启** | 全程序化 Canvas 矢量绘制，灵体支持物理拖拽回弹，机器人支持 5 套角色装备 |
 | **`▷ 巡游`（鼠标 / WASD 操控）** | **默认开启** | 在图谱上自由散步并探触邻近节点，纯前端视觉反馈，不写入任何任务或日志 |
-| **本地 JSON 内存预览** | **默认开启（仅手动）** | 仅在你主动选择 JSON 文件时于浏览器内存渲染，零上传、零扫盘 |
+| **本地 JSON 内存预览** | **默认开启（仅手动）** | 支持 `export-constellation` JSON、`foldermap.json` 与 `scan --demo` JSON，零上传、零扫盘 |
 | **本机目录扫描（`scan <dir>`）** | **默认关闭** | 未显式传入 `--enable-work` 时直接拒绝访问磁盘（退出码 `3`） |
 | **多盘蚁群建图（`colony-init` / `colony-step`）** | **默认关闭** | 需显式 `--enable-work`（或 `SPIDERMAP_ENABLE_WORK=1`）才解锁 |
 | **FSEvents 哨兵 / 后台守护 / Agent 协同工作台** | **默认关闭** | 不安装定时任务或常驻进程，不暴露写接口，不采集或上传任何本机信息 |
@@ -105,31 +130,13 @@ python3 -B spidermap.py scan --demo
 
 ---
 
-## 可选工作模式（默认关闭）
-
-如果你**明确希望**把 SpiderMap 用作「只看文件夹名、不读文件内容」的目录建图引擎，可在命令行显式追加 `--enable-work`（或设置环境变量 `SPIDERMAP_ENABLE_WORK=1`）解锁；不加该参数时所有扫盘命令均保持关闭：
-
-```sh
-# 显式解锁：单目录相对路径只读快照（兼容本页「导入 JSON」）
-python3 -B spidermap.py scan "你的已授权目录" --depth 2 --limit 60 --enable-work > spider.local.json
-
-# 显式解锁：多目录分批防塌缩建图 + 离线轨迹验真
-python3 -B spidermap.py colony-init --roots "目录A" "目录B" --state ./state --enable-work
-python3 -B spidermap.py colony-step --state ./state --budget 6 --extra 1 --enable-work
-python3 -B spidermap.py verify --state ./state
-```
-
-更多只读建图原理见：[算法说明](ALGORITHM.md) · [数据结构](FOLDER-SCHEME.md) · [架构选择](docs/OPEN-SOURCE-ARCHITECTURE.md) · [知识自生长边界](docs/KNOWLEDGE-GROWTH.md) · [DotCrew 总仓](https://github.com/Harzva/dot-autoloop)。
-
----
-
 ## 仓库结构
 
 ```text
 spidermap/
-├── index.html                    GitHub Pages 与本地纯娱乐 Web 端入口（v0.4.0）
+├── index.html                    GitHub Pages 与本地纯娱乐 Web 端入口（v0.5.0）
 ├── web/
-│   ├── play-app.js               2D/3D 图谱游乐场、三档数据集切换、巡游操控、皮肤市场 SPA
+│   ├── play-app.js               2D/3D 图谱游乐场、三档数据集、导入/导出脱敏图、巡游、皮肤市场 SPA
 │   ├── play-style.css            Codex 灰浅色 + 高对比深色双主题样式
 │   ├── swarm-motion.js           9 款原创灵体/八足机器人渲染与弹簧物理引擎
 │   ├── model.js                  确定性图谱投影与空间裁剪索引
@@ -139,13 +146,14 @@ spidermap/
 │   ├── sanitized-sample.js       扩盘脱敏实扫拓扑（1,319 节点，抽样自 46,046 目录 / 21 根）
 │   ├── demo-graph.js             5 座虚构创意知识群岛（87 节点）+ 本地 JSON 内存转换器
 │   └── mascots.svg               原版 5 角色小蜘蛛矢量精灵图
-├── spidermap.py                  零依赖 CLI（默认 play / status；扫盘命令需 --enable-work）
+├── constellation.py              零依赖只读星图导出、严格白名单脱敏与隐私自检引擎
+├── spidermap.py                  零依赖 CLI（play --data / export-constellation / status；扫盘需 --enable-work）
 ├── colony.py                     可选工作模式：自适应防塌缩前沿调度
 ├── directory_policy.py           可选工作模式：会话/敏感目录排除策略
 ├── verify_folder_trail.py        离线物理父子链与轨迹验真器
 ├── docs/screens/                 真实实机验收截图
 ├── .agents/skills/spidermap/     Agent 可直接加载的纯娱乐优先技能规范
-└── tests/                        单元测试、默认关闭守卫与双数据集脱敏检查
+└── tests/                        单元测试、默认关闭守卫、隐私 fail-closed 与双数据集检查
 ```
 
 ## 运行测试

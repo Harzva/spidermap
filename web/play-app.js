@@ -139,7 +139,17 @@
   let size = { w: 0, h: 0, dpr: 1 };
   let showMinimap = false;
   let isCustomImport = false;
+  let customLabel = '本地星图';
   let currentDataset = 'kb-constellation'; // kb-constellation | real-sanitized | creative-demo | custom-import
+
+  function isConstellationLike() {
+    if (!model) return false;
+    if (currentDataset === 'kb-constellation' && !isCustomImport) return true;
+    const m = model.raw?.meta;
+    if (m && (m.preset === 'constellation' || m.dataset === 'kb-constellation' || m.total_kbs > 0)) return true;
+    if (Array.isArray(model.raw?.links) && model.raw.links.some(l => l && l.relation !== 'spine_member')) return true;
+    return model.nodes.some(n => typeof n.epistemic === 'string' || typeof n.records === 'number' || typeof n.display_label === 'string');
+  }
 
   const workerPalette = ['#3b82f6', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ec4899'];
   const workerColor = w => workerPalette[[...w].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 0) % workerPalette.length];
@@ -585,7 +595,7 @@
         const p = pts.get(id);
         if (!p) continue;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, Math.max(16, r.r * zoom * 0.72), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, Math.max(16, r.r * zoom * 0.62), 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -663,7 +673,7 @@
     const occupied = showMinimap ? [{ x: w - 170, y: h - 118, w: 162, h: 108 }] : [];
     const labels = [];
     const dense = ids.size > 400;
-    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
+    const isKb = isConstellationLike();
 
     for (const [id, p] of order) {
       if (!on(p, 16)) continue;
@@ -797,7 +807,7 @@
       anchors.push({ ...row, px: p.x, py: p.y, w, title: row.worker, shortState: row.location?.folder || '图谱漫游' });
     }
     const placed = SA.place(anchors, size.w, size.h, nodeLabels);
-    const padX = 6, topPad = 40, botPad = 36;
+    const padX = 6, topPad = 40, botPad = size.w < 600 ? 68 : 36;
     for (const a of placed) {
       a.x = Math.max(padX, Math.min(Math.max(padX, size.w - a.w - padX), a.x));
       a.y = Math.max(topPad, Math.min(Math.max(topPad, size.h - a.h - botPad), a.y));
@@ -1203,14 +1213,15 @@
   function renderLegend() {
     const legend = $('stageLegend');
     if (!legend) return;
-    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
+    const isKb = isConstellationLike();
+    const hasCrossLinks = Array.isArray(model?.raw?.links) && model.raw.links.some(l => l && l.relation !== 'spine_member');
     const items = isKb
       ? [
-          ['dot checked', '已索引 KB'],
+          ['dot checked', '已索引 / 核心'],
           ['dot knowledge', '知识与线索'],
           ['dot pending', '类别星簇'],
           ['dot boundary', '协议/仅元数据'],
-          ['legend-dash', '跨库关联']
+          ...(hasCrossLinks ? [['legend-dash', '跨库关联']] : [])
         ]
       : [
           ['dot checked', '已展开'],
@@ -1231,7 +1242,11 @@
     if (!box) return;
     const m = model?.raw?.meta;
     if (isCustomImport) {
-      box.textContent = `本地 JSON · ${num(model?.nodes.length || 0)} 节点（仅浏览器内存）`;
+      const extra = [];
+      if (m?.total_kbs) extra.push(`${m.total_kbs} KBs`);
+      if (m?.mode === 'sanitize' || String(m?.sanitization || '').includes('allowlist')) extra.push('sanitized');
+      else if (m?.preset === 'constellation') extra.push('orbital');
+      box.textContent = `${customLabel} · ${num(model?.nodes.length || 0)} 节点${extra.length ? ' · ' + extra.join(' · ') : ''}`;
     } else if (currentDataset === 'kb-constellation' && m) {
       box.textContent = `${m.total_kbs} KBs · ${num(m.raw_records)} raw / ${num(m.unique_records)} unique · metadata/protocol-only`;
     } else if (currentDataset === 'real-sanitized' && m) {
@@ -1243,9 +1258,10 @@
 
   function renderNodeStrip() {
     const m = model?.raw?.meta;
+    const isKb = isConstellationLike();
     if (!model || !selected || !model.byId.has(selected)) {
       if (isCustomImport) {
-        $('nodeTitle').textContent = '已导入本地目录图（纯浏览器内存渲染）';
+        $('nodeTitle').textContent = `${customLabel}（${num(model?.nodes.length || 0)} 节点 · 仅本机内存渲染）`;
       } else if (currentDataset === 'kb-constellation' && m) {
         $('nodeTitle').textContent = `12-KB Agent OS 知识星图（${m.total_kbs} KBs · metadata/protocol-only）`;
       } else if (currentDataset === 'real-sanitized' && m) {
@@ -1253,7 +1269,7 @@
       } else {
         $('nodeTitle').textContent = '点击任意节点或小机器人查看详情';
       }
-      $('nodeSub').textContent = currentDataset === 'kb-constellation' && !isCustomImport && m
+      $('nodeSub').textContent = isKb && !isCustomImport && m && m.raw_records
         ? `${num(m.raw_records)} raw / ${num(m.unique_records)} unique · ${m.dedup_overlap} 去重重叠 · ${m.cross_links} 跨库关联 · 默认纯娱乐零扫盘`
         : model
           ? `当前展示 ${num(model.nodes.length)} 节点 · ${model.roots.length} 个根区 · 拖动旋转 / 滚轮缩放 / 点击「▷ 巡游」自由操控`
@@ -1266,11 +1282,11 @@
     const n = model.byId.get(selected);
     const ev = model.events.get(selected);
     const saved = bookmarks.has(selected);
-    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
     if (isKb) {
       const extras = [];
       if (typeof n.records === 'number') extras.push(`${num(n.records)} records`);
       if (n.epistemic) extras.push(n.epistemic);
+      if (n.count_bucket && typeof n.records !== 'number') extras.push(`规模 ${n.count_bucket}`);
       if (n.description) extras.push(n.description);
       else extras.push(`子树 ${num(model.sizes.get(n.id))} 节点`);
       $('nodeTitle').textContent = `${n.display_label || n.folder} · ${n.area}`;
@@ -1345,13 +1361,16 @@
 
   function renderCoverage() {
     if (!model) return;
-    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
+    const isKb = isConstellationLike();
     const host = $('coverPanel');
+    const m = model.raw?.meta;
     host.replaceChildren(
-      el('h2', isKb ? '12-KB 知识星图分区分布' : '知识岛屿分布'),
-      el('p', isKb
+      el('h2', isKb ? (isCustomImport ? `${customLabel} · 分区分布` : '12-KB 知识星图分区分布') : '知识岛屿分布'),
+      el('p', isKb && !isCustomImport
         ? '12 KBs · 6,581 raw / 6,458 unique · 123 去重重叠 · research-project-kb 与 experiment-kb 仅含元数据/协议。'
-        : '点击任意岛屿即可聚焦该分支，或在图谱视图中自由巡游。', 'muted')
+        : isKb && m?.epistemic_note
+          ? String(m.epistemic_note)
+          : '点击任意岛屿即可聚焦该分支，或在图谱视图中自由巡游。', 'muted')
     );
     const bars = el('div', '', 'cover-bars');
     for (const [area, c] of [...M.coverage(model)].sort((a, b) => (b[1][0] + b[1][1] + b[1][2]) - (a[1][0] + a[1][1] + a[1][2]))) {
@@ -1405,7 +1424,7 @@
     $('clearFocusBtn').hidden = !focus || mode === 'cover';
     const m = model?.raw?.meta;
     const defaultLabel = isCustomImport
-      ? '本地导入图谱'
+      ? `${customLabel} · ${num(model.nodes.length)} 节点`
       : currentDataset === 'kb-constellation' && m
         ? `12-KB 知识星图 · ${num(m.raw_records)} raw / ${num(m.unique_records)} unique`
         : currentDataset === 'real-sanitized' && m
@@ -1769,10 +1788,340 @@
   };
   $('footprintCloseBtn').onclick = () => footDlg.close();
 
-  // ===== Local Read-Only JSON Import (Pure Browser Memory) =====
+  // ===== Local Read-Only JSON Import & Sanitized Export (Pure Browser Memory) =====
+  const SAFE_EXPORT_WORDS = new Set([
+    'agent-hub', 'agents', 'api', 'app', 'apps', 'archive', 'assets', 'atlas',
+    'audio', 'audio-fx', 'benchmarks', 'bin', 'build-pkg', 'catalog', 'charts',
+    'cli', 'client', 'cmd', 'common', 'components', 'config', 'configs',
+    'context-hub', 'context-press', 'core', 'css', 'data', 'dataset', 'datasets',
+    'demos', 'design', 'doc', 'docs', 'documentation', 'domains', 'drafts',
+    'eng-builds', 'engine', 'evals', 'evidence', 'examples', 'exports', 'figures',
+    'fixtures', 'fonts', 'guides', 'hooks', 'i18n', 'icons', 'images', 'img',
+    'instances', 'internal', 'js', 'kb-index', 'knowledge', 'layout', 'lenses',
+    'lib', 'locales', 'media', 'migrations', 'models', 'modules', 'motion-lab',
+    'notebooks', 'notes', 'open-source', 'outputs', 'packages', 'pages', 'papers',
+    'pkg', 'plugins', 'presets', 'prompts', 'proto-spec', 'public', 'ref-projects',
+    'references', 'registry', 'releases', 'renders', 'reports', 'research',
+    'research-notes', 'routes', 'rsi-research', 'rules', 'runtime', 'samples',
+    'sandbox-ws', 'schemas', 'scripts', 'server', 'services', 'shared', 'skills',
+    'slides', 'source', 'spec-kit', 'specs', 'src', 'state', 'static', 'store',
+    'styles', 'tables', 'templates', 'test', 'tests', 'themes', 'toolchains',
+    'tools', 'tools-lib', 'types', 'ui', 'ui-assets', 'utils', 'video', 'viewer',
+    'views', 'web', 'wiki', 'workflows', 'db', 'agent-os-kb-spine',
+    'local-starmap-spine', 'kb-spine'
+  ]);
+  const SAFE_ANON_RE = /^(?:zone-[a-z]+|(?:project|workspace|kb|kb-topic|topic|guide|module|suite|bundle|artifact|draft|draft-set|output-set|research-notes|dir|pkg)-\d+|[a-z0-9]+(?:-[a-z0-9]+)*-kb)$/;
+  const PRIVACY_LEAK_RE = /\/(?:Users|Volumes|private\/(?:var|tmp|etc))\b|file:\/\/|~\/|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{12,}|gh[po]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|xox[baprs]-[A-Za-z0-9-]{8,})|\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b|\b1[3-9]\d{9}\b/i;
+
+  function stripOsPrefix(text) {
+    const s = String(text || '').replace(/\\/g, '/').trim();
+    const parts = s.split('/').filter(Boolean);
+    const cleaned = parts.filter(p => !/^(?:Users|Volumes|private|var|tmp|etc|home|mnt|media|opt)$/i.test(p) && !/^[A-Za-z]:$/.test(p));
+    return cleaned.join('/') || 'root';
+  }
+
+  function buildOrbitalGeometry(dirs, trail) {
+    const byId = new Map(Object.entries(dirs));
+    const children = new Map();
+    const roots = [];
+    for (const [id, n] of byId) {
+      children.set(id, []);
+      if (!n.parent_id || !byId.has(n.parent_id)) roots.push(id);
+    }
+    for (const [id, n] of byId) {
+      if (n.parent_id && byId.has(n.parent_id)) children.get(n.parent_id).push(id);
+    }
+    const primary = roots[0] || null;
+    if (!primary) return null;
+    const pos = new Map();
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const hubs = roots.length > 1 ? roots : (children.get(primary) || []);
+    pos.set(primary, [0, 0, 0]);
+    const hubR = Math.max(220, Math.min(420, 120 + hubs.length * 24));
+    hubs.forEach((hid, i) => {
+      const ang = (Math.PI * 2 * i) / Math.max(1, hubs.length) - Math.PI / 2;
+      const hx = Math.cos(ang) * hubR;
+      const hy = Math.sin(ang) * hubR;
+      const hz = Math.sin(i * 1.7) * 48;
+      if (hid !== primary) pos.set(hid, [Math.round(hx * 10) / 10, Math.round(hy * 10) / 10, Math.round(hz * 10) / 10]);
+      const queue = (children.get(hid) || []).map(c => [c, 1]);
+      let idx = 0;
+      for (let q = 0; q < queue.length; q++) {
+        const [cid, depth] = queue[q];
+        if (pos.has(cid)) continue;
+        idx++;
+        const a = ang + idx * golden;
+        const rr = 34 + 14 * Math.sqrt(idx) + depth * 12;
+        const base = pos.get(hid) || [0, 0, 0];
+        pos.set(cid, [
+          Math.round((base[0] + Math.cos(a) * rr) * 10) / 10,
+          Math.round((base[1] + Math.sin(a) * rr) * 10) / 10,
+          Math.round((base[2] + (depth * 22) * (idx % 2 ? 1 : -1)) * 10) / 10
+        ]);
+        for (const grand of children.get(cid) || []) queue.push([grand, depth + 1]);
+      }
+    });
+    for (const e of trail) {
+      if (!pos.has(e.to)) pos.set(e.to, [0, 0, 0]);
+    }
+    const maxR = Math.max(260, hubR + 180);
+    return {
+      schema: 1,
+      regions: [[primary, 0, 0, Math.round(maxR * 10) / 10]],
+      xyz: trail.map(e => pos.get(e.to) || [0, 0, 0])
+    };
+  }
+
+  function fromFolderMapJson(parsed, label = '本地星图') {
+    const rawDirs = parsed.dirs;
+    const entries = Array.isArray(rawDirs)
+      ? rawDirs.filter(d => d && typeof d === 'object').map((d, i) => [String(d.id || 'd-' + (i + 1)), d])
+      : Object.entries(rawDirs || {}).filter(([, d]) => d && typeof d === 'object');
+    if (!entries.length) throw new Error('foldermap JSON 中未发现有效目录节点');
+
+    const MAX_BROWSER_NODES = 1200;
+    const allMap = new Map(entries.map(([k, d]) => [String(d.id || k), { ...d, id: String(d.id || k) }]));
+    const roots = [];
+    const childMap = new Map();
+    for (const [id, d] of allMap) {
+      childMap.set(id, []);
+      const pid = d.parent_id ? String(d.parent_id) : null;
+      if (!pid || !allMap.has(pid) || pid === id) roots.push(id);
+    }
+    for (const [id, d] of allMap) {
+      const pid = d.parent_id ? String(d.parent_id) : null;
+      if (pid && allMap.has(pid) && pid !== id) childMap.get(pid).push(id);
+    }
+
+    // Balanced BFS sampling if huge
+    const kept = [];
+    const keptSet = new Set();
+    const queue = roots.slice();
+    while (queue.length && kept.length < MAX_BROWSER_NODES) {
+      const id = queue.shift();
+      if (keptSet.has(id) || !allMap.has(id)) continue;
+      keptSet.add(id);
+      kept.push(id);
+      for (const c of childMap.get(id) || []) {
+        if (!keptSet.has(c)) queue.push(c);
+      }
+    }
+
+    const dirs = {};
+    const edges = {};
+    const trail = [];
+    const needSpine = roots.filter(r => keptSet.has(r)).length > 1;
+    const spineId = 'local-starmap-spine';
+    const baseTime = Date.parse('2026-12-24T08:00:00.000Z');
+    let seq = 0;
+
+    if (needSpine) {
+      dirs[spineId] = {
+        id: spineId,
+        folder: spineId,
+        path: spineId,
+        area: label,
+        role: 'project',
+        coverage: 'first_layer_checked',
+        parent_id: null,
+        evidence: 'imported_foldermap_spine'
+      };
+      edges[spineId] = { from: null, to: spineId, relation: 'seed_folder', evidence: 'imported_foldermap_spine' };
+      trail.push({ seq: ++seq, from: null, to: spineId, relation: 'seed_folder', worker: '小蜘蛛-A', time: new Date(baseTime).toISOString(), run: 'import-1', evidence: 'imported_foldermap_spine' });
+    }
+
+    const links = [];
+    for (const id of kept) {
+      const d = allMap.get(id);
+      const rawParent = d.parent_id ? String(d.parent_id) : null;
+      const parentId = rawParent && keptSet.has(rawParent) && rawParent !== id
+        ? rawParent
+        : (needSpine ? spineId : null);
+      const safePath = stripOsPrefix(d.path || d.folder || id);
+      const safeFolder = stripOsPrefix(d.folder || safePath.split('/').pop() || id).split('/').pop() || id;
+      const safeArea = stripOsPrefix(d.area || (rawParent ? 'Imported' : safeFolder)).split('/').pop() || label;
+      const relation = parentId ? 'contains_folder' : 'seed_folder';
+      dirs[id] = {
+        id,
+        folder: safeFolder,
+        path: safePath,
+        area: safeArea,
+        role: typeof d.role === 'string' ? d.role : 'unclassified',
+        coverage: typeof d.coverage === 'string' ? d.coverage : 'first_layer_checked',
+        parent_id: parentId,
+        evidence: typeof d.evidence === 'string' ? d.evidence : 'imported_foldermap',
+        ...(typeof d.count_bucket === 'string' ? { count_bucket: d.count_bucket } : {})
+      };
+      edges[id] = { from: parentId, to: id, relation, evidence: dirs[id].evidence };
+      trail.push({
+        seq: ++seq,
+        from: parentId,
+        to: id,
+        relation,
+        worker: `小蜘蛛-${String.fromCharCode(65 + (seq % 6))}`,
+        time: new Date(baseTime + seq * 60_000).toISOString(),
+        run: 'import-1',
+        evidence: dirs[id].evidence
+      });
+      if (needSpine && parentId === spineId) {
+        links.push({ from: spineId, to: id, relation: 'spine_member', label: 'imported root' });
+      }
+    }
+
+    return {
+      dirs,
+      edges,
+      trail,
+      runs: [{ id: 'import-1', started_at: new Date(baseTime).toISOString(), mode: 'browser_imported_foldermap' }],
+      native_geometry: buildOrbitalGeometry(dirs, trail),
+      ...(links.length ? { links } : {}),
+      meta: {
+        preset: 'constellation',
+        source_schema: parsed.schema || 'foldermap',
+        source_total_dirs: allMap.size,
+        sample_nodes: kept.length + (needSpine ? 1 : 0),
+        work_mode: false
+      }
+    };
+  }
+
+  function normalizeImportedJson(parsed, fallbackLabel = '本地星图') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('JSON 根节点必须是对象');
+    }
+    if (parsed.kind === 'spider-folders') {
+      return DG.fromSpiderFoldersJson(parsed, fallbackLabel);
+    }
+    const hasExactSnapshot = parsed.dirs && !Array.isArray(parsed.dirs)
+      && parsed.edges && !Array.isArray(parsed.edges)
+      && Array.isArray(parsed.trail) && Array.isArray(parsed.runs);
+    if (hasExactSnapshot) {
+      try {
+        M.snapshot(parsed);
+        return parsed;
+      } catch {}
+    }
+    if (parsed.dirs && (typeof parsed.dirs === 'object')) {
+      return fromFolderMapJson(parsed, fallbackLabel);
+    }
+    throw new Error('不支持的 JSON 格式；请导入 export-constellation、foldermap.json 或 scan --demo JSON');
+  }
+
+  function buildSanitizedExport() {
+    if (!model) return null;
+    const rename = new Map();
+    const areaMap = new Map();
+    let dirSeq = 0;
+    let zoneSeq = 0;
+    const sanitizeToken = (raw, fallbackPrefix = 'dir') => {
+      const cleaned = stripOsPrefix(raw).split('/').pop().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+      if (cleaned && (SAFE_EXPORT_WORDS.has(cleaned) || SAFE_ANON_RE.test(cleaned))) return cleaned;
+      if (!rename.has(String(raw))) rename.set(String(raw), `${fallbackPrefix}-${String(++dirSeq).padStart(3, '0')}`);
+      return rename.get(String(raw));
+    };
+    const sanitizeArea = raw => {
+      const s = String(raw || '');
+      if (/^Zone-[A-H]\b/.test(s) || /^[A-Za-z0-9 &_-]+$/.test(s) && !PRIVACY_LEAK_RE.test(s) && !/[/\\]/.test(s) && s.length <= 28) return s;
+      if (!areaMap.has(s)) areaMap.set(s, `Zone-${String.fromCharCode(65 + (zoneSeq++ % 8))}`);
+      return areaMap.get(s);
+    };
+
+    const dirs = {};
+    const edges = {};
+    const paths = new Map();
+    const trail = model.trail.map(e => {
+      const n = model.byId.get(e.to);
+      const isRoot = !n.parent_id;
+      const folder = isRoot && /^Zone-[A-H]\b/.test(n.folder)
+        ? n.folder
+        : sanitizeToken(n.folder, isRoot ? 'zone' : 'dir');
+      const parentPath = n.parent_id ? (paths.get(n.parent_id) || 'root') : '';
+      const path = parentPath ? `${parentPath}/${folder}` : folder;
+      paths.set(n.id, path);
+      dirs[n.id] = {
+        id: n.id,
+        folder,
+        path,
+        area: sanitizeArea(n.area),
+        role: n.role || 'unclassified',
+        coverage: n.coverage || 'first_layer_checked',
+        parent_id: n.parent_id || null,
+        evidence: 'sanitized_browser_export',
+        ...(typeof n.count_bucket === 'string' ? { count_bucket: n.count_bucket } : {}),
+        ...(typeof n.epistemic === 'string' ? { epistemic: n.epistemic } : {}),
+        ...(typeof n.records === 'number' ? { records: n.records } : {})
+      };
+      edges[n.id] = { from: n.parent_id || null, to: n.id, relation: e.relation, evidence: 'sanitized_browser_export' };
+      return {
+        seq: e.seq,
+        from: e.from || null,
+        to: e.to,
+        relation: e.relation,
+        worker: `小蜘蛛-${String.fromCharCode(65 + (e.seq % 6))}`,
+        time: e.time,
+        run: e.run || 'export-1',
+        evidence: 'sanitized_browser_export'
+      };
+    });
+
+    const out = {
+      dirs,
+      edges,
+      trail,
+      runs: model.runs.length ? model.runs.map(r => ({ id: r.id, started_at: r.started_at, mode: 'sanitized_browser_export' })) : [{ id: 'export-1', started_at: new Date().toISOString(), mode: 'sanitized_browser_export' }],
+      meta: {
+        sanitized: true,
+        sanitization: 'strict_allowlist_browser_export',
+        work_mode: false,
+        exported_at: new Date().toISOString(),
+        sample_nodes: trail.length
+      }
+    };
+    if (model.raw?.native_geometry?.schema === 1 && Array.isArray(model.raw.native_geometry.xyz) && model.raw.native_geometry.xyz.length === trail.length) {
+      out.native_geometry = model.raw.native_geometry;
+    }
+    if (Array.isArray(model.raw?.links)) {
+      out.links = model.raw.links
+        .filter(l => l && dirs[l.from] && dirs[l.to])
+        .map(l => ({
+          from: l.from,
+          to: l.to,
+          relation: String(l.relation || 'link'),
+          ...(typeof l.overlap === 'number' ? { overlap: l.overlap } : {}),
+          ...(l.bidirectional ? { bidirectional: true } : {}),
+          ...(typeof l.label === 'string' && !PRIVACY_LEAK_RE.test(l.label) ? { label: l.label } : {})
+        }));
+    }
+    const json = JSON.stringify(out);
+    if (PRIVACY_LEAK_RE.test(json)) {
+      throw new Error('隐私自检未通过，已拦截导出');
+    }
+    return { out, json };
+  }
+
   const fileInput = $('jsonImportInput');
   $('importJsonBtn').onclick = () => fileInput.click();
   $('resetDemoBtn').onclick = () => selectDataset(currentDataset);
+  $('exportSanitizedBtn').onclick = () => {
+    try {
+      const built = buildSanitizedExport();
+      if (!built) return;
+      const blob = new Blob([built.json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `spidermap-sanitized-${built.out.trail.length}.json`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      $('nodeTitle').textContent = `已导出脱敏快照（${num(built.out.trail.length)} 节点）`;
+      $('nodeSub').textContent = 'strict_allowlist_browser_export · 隐私自检 0 命中 · 可直接用于本地 play --data 或再次导入';
+    } catch (err) {
+      $('nodeTitle').textContent = '导出已拦截';
+      $('nodeSub').textContent = err.message || '检测到潜在隐私特征，请改用 CLI export-constellation --mode sanitize';
+    }
+  };
 
   fileInput.onchange = async () => {
     const file = fileInput.files?.[0];
@@ -1781,14 +2130,14 @@
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      const snap = parsed && parsed.kind === 'spider-folders'
-        ? DG.fromSpiderFoldersJson(parsed, file.name.replace(/\.json$/i, ''))
-        : parsed;
+      const name = file.name.replace(/\.json$/i, '') || '本地星图';
+      const snap = normalizeImportedJson(parsed, name);
+      customLabel = parsed?.meta?.preset === 'constellation' ? '本地星图' : '已导入 JSON';
       loadSnapshot(snap, true);
       setView('graph');
     } catch (err) {
       $('nodeTitle').textContent = '无法解析该 JSON 文件';
-      $('nodeSub').textContent = err.message || '请导入 spidermap.py scan --demo 生成的标准 JSON';
+      $('nodeSub').textContent = err.message || '请导入 export-constellation、foldermap.json 或 scan --demo JSON';
     }
   };
 
@@ -2159,6 +2508,26 @@
   applyTheme(theme, false);
   selectDataset('kb-constellation');
   syncTouchBtn();
+
+  // Loopback-only auto-load when launched via `python3 -B spidermap.py play --data <file.json>`
+  // Skipped on GitHub Pages / remote hosts / local file URLs so zero failed network requests occur there.
+  (async () => {
+    const isLoopback = /^https?:$/.test(location.protocol)
+      && /^(?:127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+    if (!isLoopback) return;
+    try {
+      const modeRes = await fetch('/api/mode', { cache: 'no-store' });
+      if (!modeRes.ok) return;
+      const modeInfo = await modeRes.json();
+      if (!modeInfo || modeInfo.custom_data_available !== true) return;
+      const dataRes = await fetch('/api/custom-data', { cache: 'no-store' });
+      if (!dataRes.ok) return;
+      const payload = await dataRes.json();
+      const snap = normalizeImportedJson(payload, '本地星图');
+      customLabel = '本地星图';
+      loadSnapshot(snap, true);
+    } catch {}
+  })();
 
   const initialHash = location.hash.replace(/^#/, '');
   const initialQuery = new URLSearchParams(location.search).get('view');

@@ -4,24 +4,24 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SpiderMap（小蜘蛛）— 12-KB 知识星图、2D/3D 拓扑与 9 款小机器人游乐场</title>
-  <meta name="description" content="SpiderMap v0.4.0 纯娱乐交互 Web 端：12-KB Agent OS 知识星图、46,046 目录真实脱敏拓扑、2D/3D 漫游与 9 款免费小机器人皮肤市场。默认关闭所有扫盘与后台工作功能，开箱即玩。" />
+  <meta name="description" content="SpiderMap v0.5.0 纯娱乐交互 Web 端：12-KB Agent OS 知识星图、46,046 目录真实脱敏拓扑、一键导入导出脱敏星图与 9 款免费小机器人皮肤市场。默认关闭所有扫盘与后台工作功能，开箱即玩。" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://harzva.github.io/spidermap/" />
   <meta property="og:title" content="SpiderMap（小蜘蛛）— 12-KB 知识星图 & 9 款小机器人游乐场" />
-  <meta property="og:description" content="默认纯娱乐模式（不扫盘、不驻留、不干活）：12-KB 知识星图（6,581 raw / 6,458 unique）、46,046 目录脱敏拓扑、9 款免费可拖拽小机器人皮肤。" />
+  <meta property="og:description" content="默认纯娱乐模式（不扫盘、不驻留、不干活）：12-KB 知识星图、一键导出/导入脱敏星图、46,046 目录脱敏拓扑、9 款免费可拖拽小机器人皮肤。" />
   <meta property="og:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23191C1D'/%3E%3Cg stroke='%2393C5FD' stroke-width='1.7' fill='none' stroke-linecap='round'%3E%3Cpath d='M16 6v20M6 11l20 10M6 21l20-10'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4.4' fill='%23FFFFFF'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./web/play-style.css?v=0.4.0" />
-  <script defer src="./web/model.js?v=0.4.0"></script>
-  <script defer src="./web/gpu.js?v=0.4.0"></script>
-  <script defer src="./web/action-map.js?v=0.4.0"></script>
-  <script defer src="./web/swarm-motion.js?v=0.4.0"></script>
-  <script defer src="./web/demo-graph.js?v=0.4.0"></script>
-  <script defer src="./web/sanitized-sample.js?v=0.4.0"></script>
-  <script defer src="./web/kb-constellation.js?v=0.4.0"></script>
-  <script defer src="./web/play-app.js?v=0.4.0"></script>
+  <link rel="stylesheet" href="./web/play-style.css?v=0.5.0" />
+  <script defer src="./web/model.js?v=0.5.0"></script>
+  <script defer src="./web/gpu.js?v=0.5.0"></script>
+  <script defer src="./web/action-map.js?v=0.5.0"></script>
+  <script defer src="./web/swarm-motion.js?v=0.5.0"></script>
+  <script defer src="./web/demo-graph.js?v=0.5.0"></script>
+  <script defer src="./web/sanitized-sample.js?v=0.5.0"></script>
+  <script defer src="./web/kb-constellation.js?v=0.5.0"></script>
+  <script defer src="./web/play-app.js?v=0.5.0"></script>
 </head>
 <body>
   <!-- Mobile / Tablet Sticky Bar -->
@@ -55,7 +55,7 @@
         </span>
         <div class="brand-text">
           <div class="brand-title">SpiderMap</div>
-          <div class="brand-sub">小蜘蛛游乐场 · v0.4.0</div>
+          <div class="brand-sub">小蜘蛛游乐场 · v0.5.0</div>
         </div>
       </div>
 
@@ -102,7 +102,8 @@
           <button type="button" data-theme-pick="dark" aria-pressed="false">深色</button>
         </div>
         <div class="footer-actions">
-          <button type="button" id="importJsonBtn" title="在浏览器内存中预览本地 JSON（不上传、不扫盘）">导入 JSON</button>
+          <button type="button" id="importJsonBtn" title="在浏览器内存中预览本地星图、foldermap.json 或 demo JSON（不上传、不扫盘）">导入 JSON</button>
+          <button type="button" id="exportSanitizedBtn" title="将当前图谱按严格白名单导出为脱敏 JSON 快照">导出脱敏图</button>
           <button type="button" id="resetDemoBtn" hidden>恢复示例</button>
           <a href="https://github.com/Harzva/spidermap" target="_blank" rel="noopener">GitHub ↗</a>
         </div>
@@ -298,9 +299,9 @@
       <section id="view-play-mode" class="view-panel" aria-label="纯娱乐模式与默认关闭清单">
         <div class="boundary-wrap">
           <div class="boundary-hero">
-            <p class="boundary-eyebrow">PURE PLAY BY DEFAULT · v0.4.0</p>
+            <p class="boundary-eyebrow">PURE PLAY BY DEFAULT · v0.5.0</p>
             <h1>纯娱乐优先：只陪你玩图谱，默认不替你干活</h1>
-            <p>SpiderMap v0.4.0 已将所有涉及本机目录扫描、文件监视、Agent 协同与后台驻留的「工作功能」默认关闭。无论是打开在线 GitHub Pages，还是在本地运行 CLI，默认只提供 12-KB 知识星图、脱敏拓扑漫游、轻量演示与 9 款小机器人互动。</p>
+            <p>SpiderMap v0.5.0 已将所有涉及本机目录扫描、文件监视、Agent 协同与后台驻留的「工作功能」默认关闭。新增只读 <code>export-constellation</code> 与 <code>play --data</code>，让你一键把自己的目录或 KB 清单变成同样干净的 2D/3D 脱敏星图。</p>
           </div>
 
           <div class="boundary-cols">
@@ -354,14 +355,18 @@
           </div>
 
           <div class="cmd-section">
-            <h2>10 秒本地启动（纯娱乐模式）</h2>
+            <h2>10 秒本地启动 &amp; 个人星图 3 步管线</h2>
             <div class="cmd-row">
               <code>python3 -B spidermap.py play --open</code>
               <button type="button" class="btn-soft" data-copy-cmd="python3 -B spidermap.py play --open">复制</button>
             </div>
             <div class="cmd-row">
-              <code>python3 -B spidermap.py scan --demo</code>
-              <button type="button" class="btn-soft" data-copy-cmd="python3 -B spidermap.py scan --demo">复制</button>
+              <code>python3 -B spidermap.py export-constellation --state ./my-map --out my-starmap.json</code>
+              <button type="button" class="btn-soft" data-copy-cmd="python3 -B spidermap.py export-constellation --state ./my-map --out my-starmap.json">复制</button>
+            </div>
+            <div class="cmd-row">
+              <code>python3 -B spidermap.py play --data my-starmap.json --open</code>
+              <button type="button" class="btn-soft" data-copy-cmd="python3 -B spidermap.py play --data my-starmap.json --open">复制</button>
             </div>
           </div>
 
