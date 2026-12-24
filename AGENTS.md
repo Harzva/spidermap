@@ -2,8 +2,8 @@
 
 Rules for AI agents working with **SpiderMap**:
 
-1. **Folder-only boundary**: Only inspect directory names and filesystem metadata (`lstat`, `scandir`). Never read file contents, never record regular filenames, never follow symlinks, and never cross device boundaries (`st_dev`).
-2. **Respect exclusions**: Always keep `directory_policy.excluded()` and hidden/sensitive directory filtering enabled.
-3. **Never commit scan state**: `foldermap.json`, `folder-trail.jsonl`, `FOLDERS.md`, `.scan.lock`, `*.local.json`, and `state/` may contain private folder names and must stay out of Git.
-4. **Verify before and after mutations**: Run `python3 -B spidermap.py verify --state <state_dir>` (or `verify_folder_trail.validate`) on any state directory before and after expansion batches.
-5. **Honest reporting**: Report `first_layer_checked`, `discovered_only`, `permission_boundary`, `budget_capped`, and `missing_or_unmounted` separately. Discovering a folder name does not mean its contents were inspected or are empty.
+1. **Pure Play by default (work features OFF)**: SpiderMap defaults to `play-only` mode (interactive 2D/3D knowledge graph & 9 free robot skins in `index.html` / `spidermap.py play`). Never pass `--enable-work` or set `SPIDERMAP_ENABLE_WORK=1` unless the user explicitly asks to scan an authorized local directory.
+2. **No background daemons or sentinel loops**: Do not install LaunchAgents, cron jobs, filesystem watchers, or background scanning loops.
+3. **Folder-only boundary (only when user explicitly opts in)**: If the user explicitly requests work mode (`--enable-work`), only inspect directory names and filesystem metadata (`lstat`, `scandir`). Never read file contents, never record regular filenames, never follow symlinks, and never cross device boundaries (`st_dev`).
+4. **Never commit private scan state**: `foldermap.json`, `folder-trail.jsonl`, `FOLDERS.md`, `.scan.lock`, `*.local.json`, `state/`, and `observatory/` must stay out of Git.
+5. **Verify before reporting**: Run `python3 -B -m unittest discover -s tests -v` to confirm `work_features_enabled` defaults to `false`, work commands are blocked without `--enable-work`, and zero private paths exist in the repository.

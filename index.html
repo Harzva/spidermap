@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SpiderMap（小蜘蛛）— 2D/3D 交互知识图谱 & 9 款小机器人游乐场</title>
+  <meta name="description" content="SpiderMap 纯娱乐交互 Web 端：2D/3D 知识图谱漫游、小墨/星芒/极光水母/日蚀环/樱花与 4 款八足小机器人皮肤市场。默认关闭所有扫盘与后台工作功能，开箱即玩。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://harzva.github.io/spidermap/" />
+  <meta property="og:title" content="SpiderMap（小蜘蛛）— 2D/3D 知识图谱 & 9 款小机器人游乐场" />
+  <meta property="og:description" content="默认纯娱乐模式（不扫盘、不驻留、不干活）：2D/3D 交互知识图谱、WASD 自由巡游、9 款免费可拖拽小机器人与灵体皮肤。" />
+  <meta property="og:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23191C1D'/%3E%3Cg stroke='%2393C5FD' stroke-width='1.7' fill='none' stroke-linecap='round'%3E%3Cpath d='M16 6v20M6 11l20 10M6 21l20-10'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4.4' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./web/play-style.css" />
+  <script defer src="./web/model.js"></script>
+  <script defer src="./web/gpu.js"></script>
+  <script defer src="./web/action-map.js"></script>
+  <script defer src="./web/swarm-motion.js"></script>
+  <script defer src="./web/demo-graph.js"></script>
+  <script defer src="./web/play-app.js"></script>
+</head>
+<body>
+  <!-- Mobile / Tablet Sticky Bar -->
+  <header class="mobile-bar">
+    <div class="brand-row" style="padding:0">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.8" fill="none">
+          <path d="M12 4v16M4 8l16 8M4 16l16-8"/>
+          <circle cx="12" cy="12" r="3.2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-title">SpiderMap</span>
+    </div>
+    <nav class="mobile-tabs" aria-label="视图切换">
+      <button type="button" data-view-nav="graph" aria-current="page">图谱</button>
+      <button type="button" data-view-nav="skins">皮肤 (9)</button>
+      <button type="button" data-view-nav="play-mode">边界</button>
+    </nav>
+    <button type="button" id="mobileThemeBtn" aria-label="切换明暗主题">深色</button>
+  </header>
+
+  <div class="app-shell">
+    <!-- Sticky Top-Aligned Sidebar -->
+    <aside class="sidebar" aria-label="主导航与图谱目录">
+      <div class="brand-row">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8" fill="none">
+            <path d="M12 4v16M4 8l16 8M4 16l16-8"/>
+            <circle cx="12" cy="12" r="3.2" fill="currentColor"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <div class="brand-title">SpiderMap</div>
+          <div class="brand-sub">小蜘蛛游乐场 · v0.3.0</div>
+        </div>
+      </div>
+
+      <button type="button" class="mode-pill" data-view-nav="play-mode" title="查看纯娱乐模式与默认关闭的工作功能清单">
+        <span style="display:inline-flex;align-items:center;gap:6px"><i class="mode-dot" aria-hidden="true"></i>纯娱乐模式 · 不干活</span>
+        <span aria-hidden="true">›</span>
+      </button>
+
+      <nav class="nav-group" aria-label="工作区">
+        <button type="button" class="nav-item" data-view-nav="graph" aria-current="page">
+          <span>2D / 3D 知识图谱</span>
+          <span class="nav-badge">Play</span>
+        </button>
+        <button type="button" class="nav-item" data-view-nav="skins">
+          <span>小机器人皮肤市场</span>
+          <span class="nav-badge">9 免费</span>
+        </button>
+        <button type="button" class="nav-item" data-view-nav="play-mode">
+          <span>默认关闭功能清单</span>
+          <span class="nav-badge">OFF</span>
+        </button>
+      </nav>
+
+      <!-- Graph Tree Filter (Single visible search input on page) -->
+      <div class="sidebar-tree-wrap" id="sidebarTreeWrap">
+        <input id="search" class="sidebar-search" type="search" placeholder="筛选图谱节点…" aria-label="筛选图谱节点" />
+        <div class="sidebar-filters">
+          <select id="areaFilter" class="sidebar-select" aria-label="按岛屿筛选">
+            <option value="">全部岛屿</option>
+          </select>
+          <button type="button" id="cmdOpenBtn" title="快速查找节点与命令 (⌘K)" aria-label="快速查找">⌘K</button>
+        </div>
+        <div class="tree-meta">
+          <span id="treeCount">—</span>
+          <button type="button" id="collapseTree">全部收起</button>
+        </div>
+        <div id="tree" role="tree" aria-label="知识图谱节点树"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="theme-strip" role="group" aria-label="界面主题">
+          <button type="button" data-theme-pick="light" aria-pressed="true">浅色</button>
+          <button type="button" data-theme-pick="dark" aria-pressed="false">深色</button>
+        </div>
+        <div class="footer-actions">
+          <button type="button" id="importJsonBtn" title="在浏览器内存中预览本地 JSON（不上传、不扫盘）">导入 JSON</button>
+          <button type="button" id="resetDemoBtn" hidden>恢复示例</button>
+          <a href="https://github.com/Harzva/spidermap" target="_blank" rel="noopener">GitHub ↗</a>
+        </div>
+        <input id="jsonImportInput" type="file" accept="application/json,.json" hidden />
+      </div>
+    </aside>
+
+    <!-- Main Interactive Workspace -->
+    <main class="main-area">
+      <!-- VIEW 1: 2D / 3D KNOWLEDGE GRAPH PLAYGROUND -->
+      <section id="view-graph" class="view-panel is-active" aria-label="知识图谱游乐场">
+        <div class="graph-layout">
+          <div class="graph-toolbar">
+            <div class="toolbar-group">
+              <div class="seg-group" role="group" aria-label="图谱模式">
+                <button type="button" id="graphTab" aria-pressed="true">探索图谱</button>
+                <button type="button" id="coverTab" aria-pressed="false">岛屿分布</button>
+                <button type="button" id="knowledgeTab" aria-pressed="false">知识线索</button>
+              </div>
+              <div class="seg-group" role="group" aria-label="维度">
+                <button type="button" id="view2d" aria-pressed="true">2D</button>
+                <button type="button" id="view3d" aria-pressed="false">3D</button>
+              </div>
+            </div>
+
+            <div class="toolbar-group">
+              <button type="button" id="zoomOut" aria-label="缩小">−</button>
+              <output id="zoomLevel" class="zoom-readout" aria-label="当前缩放">100%</output>
+              <button type="button" id="zoomIn" aria-label="放大">＋</button>
+              <button type="button" id="fitBtn" title="适应全局 (F)">适应</button>
+              <button type="button" id="minimapBtn" aria-pressed="false" title="俯视小地图">小地图</button>
+              <button type="button" id="footprintBtn" title="收藏与访问足迹">足迹</button>
+              <button type="button" id="roamBtn" class="btn-primary" aria-pressed="false" title="点击画布或用 WASD / 方向键操控小机器人漫游">▷ 巡游</button>
+            </div>
+          </div>
+
+          <div class="robot-ribbon" aria-label="小机器人与皮肤控制">
+            <div class="robot-controls">
+              <button type="button" id="spiderToggle" aria-pressed="true">小机器人：开</button>
+              <select id="spiderSkin" aria-label="选择小机器人皮肤"></select>
+              <button type="button" id="touchToggle" aria-pressed="true" hidden>触点动效：开</button>
+              <select id="motionPreset" aria-label="动效强度">
+                <option value="smooth">流畅</option>
+                <option value="vivid">沉浸</option>
+                <option value="quiet">静态</option>
+              </select>
+              <button type="button" class="btn-soft ribbon-market-btn" data-view-nav="skins">换装市场 ›</button>
+            </div>
+            <div id="robotCrew" class="robot-crew" aria-label="图谱上的五位小机器人"></div>
+          </div>
+
+          <div id="stage">
+            <canvas id="graphGpu" hidden aria-hidden="true"></canvas>
+            <canvas id="graphBase" aria-hidden="true"></canvas>
+            <canvas id="graph" tabindex="0" aria-label="2D/3D 交互式知识图谱画布"></canvas>
+            <canvas id="rover" hidden aria-hidden="true"></canvas>
+
+            <div class="stage-hud-top">
+              <span id="viewLabel" class="stage-pill">示例知识群岛</span>
+              <span id="sceneCount" class="stage-meta"></span>
+              <span id="viewHint" class="stage-meta">滚轮缩放 · 拖动平移</span>
+              <button type="button" id="clearFocusBtn" hidden>返回全局</button>
+            </div>
+
+            <div class="stage-legend" aria-hidden="true">
+              <span><i class="dot checked"></i>已探索</span>
+              <span><i class="dot knowledge"></i>知识线索</span>
+              <span><i class="dot pending"></i>待探索</span>
+            </div>
+
+            <canvas id="miniMap" hidden aria-label="俯视小地图，点击或拖动平移"></canvas>
+
+            <div id="roamHud" class="roam-hud" hidden>
+              <span id="roamMsg">巡游中</span>
+              <button type="button" id="roamAuto">自动</button>
+              <button type="button" id="roamPause">暂停</button>
+              <button type="button" id="roamExit">退出</button>
+            </div>
+
+            <div id="emptyGraph" hidden>当前筛选条件下暂无匹配节点。</div>
+            <div id="coverPanel" hidden></div>
+          </div>
+
+          <footer class="graph-footer">
+            <div class="playback-box">
+              <div class="playback-row">
+                <button type="button" id="prevBtn" aria-label="上一步">‹</button>
+                <button type="button" id="playBtn" class="btn-soft">播放</button>
+                <button type="button" id="nextBtn" aria-label="下一步">›</button>
+                <button type="button" id="replayRecentBtn">回放最近</button>
+                <select id="speed" aria-label="回放速度">
+                  <option value="1">1×</option>
+                  <option value="4">4×</option>
+                  <option value="16">16×</option>
+                </select>
+                <span id="position">—</span>
+              </div>
+              <div class="scrubber-row">
+                <input id="scrub" type="range" min="0" max="1" value="1" aria-label="知识图谱生长轨迹滑杆" />
+                <span id="eventLabel"></span>
+              </div>
+            </div>
+
+            <div class="node-strip">
+              <div class="node-strip-info">
+                <div id="nodeTitle" class="node-strip-title">点击任意节点或小机器人查看详情</div>
+                <div id="nodeSub" class="node-strip-sub"></div>
+              </div>
+              <div class="node-strip-actions">
+                <button type="button" id="nodeFocusBtn" class="btn-soft" disabled>查看子树</button>
+                <button type="button" id="nodeStarBtn" disabled>☆ 收藏</button>
+              </div>
+            </div>
+          </footer>
+        </div>
+      </section>
+
+      <!-- VIEW 2: 9 FREE ROBOTS & SPIRITS SKIN MARKET -->
+      <section id="view-skins" class="view-panel" aria-label="小机器人皮肤市场">
+        <div class="market-wrap">
+          <div class="market-head">
+            <div>
+              <h1>小机器人皮肤市场</h1>
+              <p class="market-sub">9 款原创程序化矢量造型全部免费。灵体支持按住拖拽拉长与弹性回弹，机械伙伴支持切换 5 套角色装备。</p>
+            </div>
+            <button type="button" id="wornBtn" title="回到当前已装备皮肤">
+              <canvas id="wornCanvas" width="84" height="84" aria-hidden="true"></canvas>
+              <span>当前装备</span>
+              <strong id="wornName">小墨</strong>
+            </button>
+          </div>
+
+          <div class="market-grid">
+            <section id="fitting" aria-label="互动试穿舞台">
+              <canvas id="habitat" aria-hidden="true"></canvas>
+              <div class="fitting-top">
+                <span class="fitting-live">实时试穿 · 拖一拖试试</span>
+                <select id="modelRole" aria-label="切换角色装备">
+                  <option>漫游探索者</option>
+                  <option>星环守望者</option>
+                  <option>齿轮维修员</option>
+                  <option>图鉴编织者</option>
+                  <option>信号领航员</option>
+                </select>
+                <button type="button" id="trySparkStyle" hidden>星芒样式</button>
+                <button type="button" id="playSkinBtn">暂停</button>
+              </div>
+              <div class="fitting-stage">
+                <canvas id="modelSkin" width="640" height="640" tabindex="0" aria-label="试穿预览画布，按住拖动或按方向键互动"></canvas>
+              </div>
+              <div class="fitting-info">
+                <h2 id="skinName">小墨</h2>
+                <p id="skinStory"></p>
+                <label id="trialSize" hidden>
+                  <span>中心圆大小</span>
+                  <input id="trialCore" type="range" min="30" max="100" value="60" />
+                  <output id="trialCoreOut" for="trialCore">60%</output>
+                </label>
+                <div class="fitting-actions">
+                  <button type="button" id="equipBtn">装备到图谱</button>
+                  <button type="button" id="keepSkin" aria-label="收藏当前皮肤">♡</button>
+                </div>
+                <div id="marketStatus" role="status"></div>
+              </div>
+            </section>
+
+            <section aria-label="全部 9 款免费造型">
+              <div class="market-filters" role="group" aria-label="按类型筛选皮肤">
+                <button type="button" data-group="all" aria-pressed="true">全部 <span>9</span></button>
+                <button type="button" data-group="spirit" aria-pressed="false">灵体 <span>5</span></button>
+                <button type="button" data-group="bot" aria-pressed="false">八足机器人 <span>4</span></button>
+                <button type="button" data-group="saved" aria-pressed="false">我的收藏 <span>0</span></button>
+              </div>
+              <div id="skinGrid" role="radiogroup" aria-label="选择小机器人造型"></div>
+              <div id="noSkins" hidden>
+                <h3>还没有收藏造型</h3>
+                <p class="muted">点击任意造型卡片右上角的爱心，就能在这里集中查看。</p>
+                <button type="button" id="resetFavFilter" class="btn-soft">浏览全部 9 款</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: PURE ENTERTAINMENT MODE & DEFAULT-OFF WORK BOUNDARY -->
+      <section id="view-play-mode" class="view-panel" aria-label="纯娱乐模式与默认关闭清单">
+        <div class="boundary-wrap">
+          <div class="boundary-hero">
+            <p class="boundary-eyebrow">PURE PLAY BY DEFAULT · v0.3.0</p>
+            <h1>纯娱乐优先：只陪你玩图谱，默认不替你干活</h1>
+            <p>SpiderMap v0.3.0 已将所有涉及本机目录扫描、文件监视、Agent 协同与后台驻留的「工作功能」默认关闭。无论是打开在线 GitHub Pages，还是在本地运行 CLI，默认只提供 2D/3D 知识图谱观赏与 9 款小机器人互动。</p>
+          </div>
+
+          <div class="boundary-cols">
+            <div class="boundary-col">
+              <h2>默认开启 · 纯娱乐体验 <span class="tag-on">默认 ON</span></h2>
+              <ul class="boundary-list">
+                <li>
+                  <strong>2D / 3D 交互知识图谱</strong>
+                  <span>内置 5 座虚构主题知识群岛，支持缩放、旋转、分支聚焦、小地图与轨迹回放。</span>
+                </li>
+                <li>
+                  <strong>9 款免费小机器人 &amp; 灵体皮肤</strong>
+                  <span>小墨、星芒、极光水母、日蚀环、樱花与 4 款八足机械伙伴，纯前端矢量绘制，支持拖拽弹跳。</span>
+                </li>
+                <li>
+                  <strong>▷ 巡游模式（点击 / WASD）</strong>
+                  <span>亲自带着小蜘蛛在图谱里散步、探触邻近节点，纯视觉反馈，不写入任何记录。</span>
+                </li>
+                <li>
+                  <strong>本地 JSON 内存预览（可选）</strong>
+                  <span>仅在你主动选择文件时于当前浏览器内存渲染，零上传、零持久化、零磁盘扫描。</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="boundary-col">
+              <h2>默认关闭 · 干活与后台能力 <span class="tag-off">默认 OFF</span></h2>
+              <ul class="boundary-list">
+                <li>
+                  <strong>本机目录扫描（scan &lt;dir&gt;）</strong>
+                  <span>默认拦截并拒绝访问真实磁盘；仅在命令行显式传入 <code>--enable-work</code> 时解锁。</span>
+                </li>
+                <li>
+                  <strong>多盘蚁群建图（colony-init / colony-step）</strong>
+                  <span>默认关闭，不创建状态文件、不遍历目录、不消耗磁盘 I/O。</span>
+                </li>
+                <li>
+                  <strong>FSEvents 哨兵监听 &amp; 后台守护进程</strong>
+                  <span>不安装 LaunchAgent，不常驻后台，不监听文件变化，不轮询本地接口。</span>
+                </li>
+                <li>
+                  <strong>Agent 生态扫描 / 协同派单 / 知识审核写回</strong>
+                  <span>默认隐藏且不暴露写接口；不触碰会话记录、桌面录屏或缓存清理。</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="cmd-section">
+            <h2>10 秒本地启动（纯娱乐模式）</h2>
+            <div class="cmd-row">
+              <code>python3 -B spidermap.py play --open</code>
+              <button type="button" class="btn-soft" data-copy-cmd="python3 -B spidermap.py play --open">复制</button>
+            </div>
+            <div class="cmd-row">
+              <code>python3 -B spidermap.py scan --demo</code>
+              <button type="button" class="btn-soft" data-copy-cmd="python3 -B spidermap.py scan --demo">复制</button>
+            </div>
+          </div>
+
+          <details class="optin-details">
+            <summary>进阶：如果你确实需要启用只读目录建图（显式开启，默认关闭）</summary>
+            <p>仅当你明确希望把 SpiderMap 当作只看文件夹名（不读文件内容）的目录建图工具使用时，可在 CLI 中显式追加 <code>--enable-work</code> 或设置环境变量 <code>SPIDERMAP_ENABLE_WORK=1</code>：</p>
+            <pre>python3 -B spidermap.py scan "你的已授权目录" --depth 2 --limit 60 --enable-work &gt; spider.local.json
+python3 -B spidermap.py colony-init --roots "目录A" --state ./state --enable-work
+python3 -B spidermap.py colony-step --state ./state --budget 6 --extra 1 --enable-work</pre>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Command Palette Dialog (⌘K) -->
+  <dialog id="commandDialog" aria-labelledby="cmdDlgTitle">
+    <div class="dlg-head">
+      <h2 id="cmdDlgTitle">快速查找节点与操作</h2>
+      <button type="button" id="cmdCloseBtn" aria-label="关闭">×</button>
+    </div>
+    <div class="dlg-search">
+      <input id="commandInput" type="text" autocomplete="off" spellcheck="false" placeholder="输入节点名、岛屿或操作…" aria-label="搜索节点或操作" />
+    </div>
+    <div id="commandList" class="dlg-list" role="listbox"></div>
+    <div class="dlg-foot">
+      <span id="commandCount">—</span>
+      <span>↑↓ 选择 · ↵ 打开 · Esc 关闭</span>
+    </div>
+  </dialog>
+
+  <!-- Footprints & Bookmarks Dialog -->
+  <dialog id="footprintDialog" aria-labelledby="footDlgTitle">
+    <div class="dlg-head">
+      <h2 id="footDlgTitle">收藏与访问足迹（仅本机浏览器）</h2>
+      <button type="button" id="footprintCloseBtn" aria-label="关闭">×</button>
+    </div>
+    <div id="footprintList" class="dlg-list"></div>
+  </dialog>
+</body>
+</html>

@@ -1,7 +1,7 @@
-"""SpiderMap: folder-only directory knowledge map and trail-verified expansion CLI.
+"""SpiderMap: interactive 2D/3D knowledge-graph & 9-robot playground (pure-play by default).
 
+All directory scanning and background work capabilities are DISABLED by default.
 Zero third-party dependencies (Python 3.9+ stdlib).
-Never reads file contents, never follows symlinks, never crosses device boundaries.
 """
 
 import argparse
@@ -10,6 +10,7 @@ from collections import deque
 from contextlib import contextmanager
 import fcntl
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from itertools import islice
 import json
 import os
@@ -17,11 +18,32 @@ from pathlib import Path
 import re
 import stat
 import sys
+from urllib.parse import urlsplit
+import webbrowser
 
 import colony
 import directory_policy
 import verify_folder_trail
 
+
+REPO_ROOT = Path(__file__).resolve().parent
+VERSION = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip() if (REPO_ROOT / "VERSION").exists() else "0.3.0"
+DEFAULT_MODE = "play-only"
+WORK_ENV_VAR = "SPIDERMAP_ENABLE_WORK"
+EXIT_WORK_DISABLED = 3
+
+PLAY_STATIC_ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/web/model.js": ("web/model.js", "text/javascript; charset=utf-8"),
+    "/web/gpu.js": ("web/gpu.js", "text/javascript; charset=utf-8"),
+    "/web/action-map.js": ("web/action-map.js", "text/javascript; charset=utf-8"),
+    "/web/swarm-motion.js": ("web/swarm-motion.js", "text/javascript; charset=utf-8"),
+    "/web/demo-graph.js": ("web/demo-graph.js", "text/javascript; charset=utf-8"),
+    "/web/play-app.js": ("web/play-app.js", "text/javascript; charset=utf-8"),
+    "/web/play-style.css": ("web/play-style.css", "text/css; charset=utf-8"),
+    "/web/mascots.svg": ("web/mascots.svg", "image/svg+xml"),
+}
 
 SCHEMA = "spidermap.foldermap.v1"
 ENTRY_BUDGET = 10_000
@@ -462,6 +484,117 @@ def colony_step(state_dir_raw, budget=6, extra=1, max_depth=9, max_entries=2000)
         }
 
 
+def work_mode_enabled(explicit_flag=False):
+    if explicit_flag:
+        return True
+    raw = os.environ.get(WORK_ENV_VAR, "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def _reject_work_mode(cmd_name):
+    print(
+        f"工作模式默认已关闭（当前为纯娱乐模式，未执行 {cmd_name}，未访问任何本机目录）。\n"
+        "体验 2D/3D 知识图谱与 9 款小机器人：python3 -B spidermap.py play --open\n"
+        "查看虚构示例快照：python3 -B spidermap.py scan --demo\n"
+        f"如确需启用受限的只读目录扫描，请显式追加 --enable-work（或设置 {WORK_ENV_VAR}=1）。",
+        file=sys.stderr,
+    )
+    return EXIT_WORK_DISABLED
+
+
+def create_play_server(port=8765, host="127.0.0.1"):
+    """Create a loopback-only, read-only static HTTP server for pure-play mode."""
+
+    class PlayHandler(BaseHTTPRequestHandler):
+        def _send(self, code, payload, content_type, head_only=False):
+            self.send_response(code)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "private, no-cache")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.end_headers()
+            if not head_only and payload:
+                try:
+                    self.wfile.write(payload)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+
+        def _handle(self, head_only=False):
+            path = urlsplit(self.path).path
+            if path == "/api/mode":
+                body = json.dumps(
+                    {
+                        "service": "spidermap-play",
+                        "version": VERSION,
+                        "mode": DEFAULT_MODE,
+                        "work_features_enabled": False,
+                        "read_only": True,
+                        "skins": 9,
+                    },
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                self._send(200, body, "application/json; charset=utf-8", head_only=head_only)
+                return
+
+            asset = PLAY_STATIC_ASSETS.get(path)
+            if asset is None:
+                self._send(404, b"Not Found\n", "text/plain; charset=utf-8", head_only=head_only)
+                return
+
+            rel_path, mime = asset
+            target = (REPO_ROOT / rel_path).resolve()
+            if REPO_ROOT not in target.parents or not target.is_file():
+                self._send(404, b"Not Found\n", "text/plain; charset=utf-8", head_only=head_only)
+                return
+            self._send(200, target.read_bytes(), mime, head_only=head_only)
+
+        def do_GET(self):
+            self._handle(head_only=False)
+
+        def do_HEAD(self):
+            self._handle(head_only=True)
+
+        def do_POST(self):
+            body = json.dumps(
+                {"error": "play_mode_read_only", "message": "Pure Play mode exposes no write or work endpoints."},
+                ensure_ascii=False,
+            ).encode("utf-8")
+            self._send(405, body, "application/json; charset=utf-8")
+
+        do_PUT = do_PATCH = do_DELETE = do_POST
+
+        def log_message(self, *args):
+            pass
+
+    return ThreadingHTTPServer((host, port), PlayHandler)
+
+
+def run_play(port=8765, open_browser=False):
+    try:
+        server = create_play_server(port=port)
+    except OSError:
+        print(
+            f"端口 127.0.0.1:{port} 已被占用。不会关闭其他进程；请改用 --port 指定其他端口，例如：\n"
+            f"  python3 -B spidermap.py play --port {port + 1} --open",
+            file=sys.stderr,
+        )
+        return 1
+    url = f"http://127.0.0.1:{server.server_port}/"
+    print(f"SpiderMap v{VERSION} · 纯娱乐模式（工作与扫盘功能默认关闭）", flush=True)
+    print(f"打开 Web 游乐场：{url}", flush=True)
+    print("按 Ctrl+C 退出。", flush=True)
+    if open_browser:
+        webbrowser.open(url)
+    with server:
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
 def _print_json(data):
     utf8 = (sys.stdout.encoding or "").lower() in {"utf-8", "utf8"}
     print(json.dumps(data, ensure_ascii=not utf8))
@@ -475,41 +608,66 @@ class Parser(argparse.ArgumentParser):
 def main(argv=None):
     parser = Parser(
         prog="spidermap.py",
-        description="SpiderMap：只看文件夹、不读文件内容的多盘目录知识地图与轨迹验真引擎",
+        description="SpiderMap（小蜘蛛）：2D/3D 交互知识图谱与 9 款小机器人游乐场（默认纯娱乐，扫盘与工作能力默认关闭）",
         allow_abbrev=False,
     )
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub = parser.add_subparsers(dest="cmd", required=False)
 
-    p_scan = sub.add_parser("scan", help="生成兼容 DotCrew 场景页的单目录相对路径 JSON 快照")
+    p_play = sub.add_parser("play", help="启动本地纯娱乐 Web 端（2D/3D 知识图谱 + 9 款小机器人皮肤市场，零扫盘）")
+    p_play.add_argument("--port", type=int, default=8765, help="监听环回端口，默认 8765")
+    p_play.add_argument("--open", action="store_true", help="启动后自动用默认浏览器打开")
+
+    sub.add_parser("status", help="查看当前默认模式与工作功能开关状态")
+
+    p_scan = sub.add_parser("scan", help="虚构示例快照（--demo）或可选只读目录快照（默认关闭，需 --enable-work）")
     target = p_scan.add_mutually_exclusive_group(required=True)
-    target.add_argument("--demo", action="store_true", help="仅输出虚构样本")
-    target.add_argument("root", nargs="?", help="已授权的本机项目目录")
+    target.add_argument("--demo", action="store_true", help="仅输出虚构样本（纯娱乐，不访问磁盘）")
+    target.add_argument("root", nargs="?", help="已授权的本机项目目录（需 --enable-work）")
     p_scan.add_argument("--depth", type=int, help="深度 1-5，默认 2")
     p_scan.add_argument("--limit", type=int, help="目录数 1-500，默认 60")
+    p_scan.add_argument("--enable-work", action="store_true", help="显式解锁本机只读目录扫描（默认关闭）")
 
-    p_init = sub.add_parser("colony-init", help="初始化多目录知识地图状态")
+    p_init = sub.add_parser("colony-init", help="可选工作模式：初始化多目录建图状态（默认关闭，需 --enable-work）")
     p_init.add_argument("--roots", nargs="+", required=True, help="一个或多个已授权根目录")
     p_init.add_argument("--state", required=True, help="状态输出目录")
     p_init.add_argument("--max-entries", type=int, default=2000, help="单目录最大枚举条目数")
+    p_init.add_argument("--enable-work", action="store_true", help="显式解锁多目录建图（默认关闭）")
 
-    p_step = sub.add_parser("colony-step", help="执行一轮有界自适应目录展开")
+    p_step = sub.add_parser("colony-step", help="可选工作模式：执行一轮目录展开（默认关闭，需 --enable-work）")
     p_step.add_argument("--state", required=True, help="状态目录")
     p_step.add_argument("--budget", type=int, default=6, help="每盘基础批次大小")
     p_step.add_argument("--extra", type=int, default=1, help="附加老前沿探索槽位数（0 或 1）")
     p_step.add_argument("--max-depth", type=int, default=9, help="最大展开深度")
     p_step.add_argument("--max-entries", type=int, default=2000, help="单目录最大枚举条目数")
+    p_step.add_argument("--enable-work", action="store_true", help="显式解锁目录展开（默认关闭）")
 
-    p_verify = sub.add_parser("verify", help="只读验真 foldermap.json 与 folder-trail.jsonl")
+    p_verify = sub.add_parser("verify", help="只读验真已有 foldermap.json 与 folder-trail.jsonl（不触碰源目录）")
     p_verify.add_argument("--state", required=True, help="状态目录")
 
     args = parser.parse_args(argv)
     try:
+        if args.cmd in (None, "status"):
+            _print_json(
+                {
+                    "version": VERSION,
+                    "default_mode": DEFAULT_MODE,
+                    "work_features_enabled": work_mode_enabled(False),
+                    "web_playground": "index.html",
+                    "skins": 9,
+                    "hint": "运行 python3 -B spidermap.py play --open 打开本地纯娱乐 Web 端（所有扫盘与后台功能默认关闭）。",
+                }
+            )
+            return 0
+        if args.cmd == "play":
+            return run_play(port=args.port, open_browser=args.open)
         if args.cmd == "scan":
             if args.demo:
                 if args.depth is not None or args.limit is not None:
                     parser.error("demo")
                 _print_json(scan_result(list(DEMO)))
             else:
+                if not work_mode_enabled(args.enable_work):
+                    return _reject_work_mode("scan")
                 _print_json(
                     scan(
                         args.root,
@@ -518,8 +676,12 @@ def main(argv=None):
                     )
                 )
         elif args.cmd == "colony-init":
+            if not work_mode_enabled(args.enable_work):
+                return _reject_work_mode("colony-init")
             _print_json(colony_init(args.roots, args.state, max_entries=args.max_entries))
         elif args.cmd == "colony-step":
+            if not work_mode_enabled(args.enable_work):
+                return _reject_work_mode("colony-step")
             _print_json(
                 colony_step(
                     args.state,

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "iteration": "spidermap-v0.3.0-pure-play-web",
+  "scope": "SpiderMap public GitHub Pages and local Pure Play Web SPA (index.html: 2D/3D knowledge graph playground, 9-skin interactive robot market, and work-off boundary view)",
+  "problem_evidence": [
+    "Public repository Harzva/spidermap v0.2.0 only shipped the Python CLI without the 2D/3D knowledge graph web UI, 9 little robot skins, or GitHub Pages site.",
+    "Previous observatory UI exposed operational workspaces (agent workbench, sentinel diagnostics, three-layer review) and dark teal-green surfaces by default.",
+    "Initial mobile audit caught CSS specificity stretching .star-markers canvas, 320px canvas aspect stretch, and 2-column 9-card orphan row on narrow viewports."
+  ],
+  "components": [
+    {
+      "library": "Other",
+      "component": "Codex Gray light tokens + high-contrast dark mode",
+      "source": "assets/codex-tones/we-media-colors.css",
+      "version": "2026-12-12",
+      "mode": "adapted",
+      "mechanism": "Borderless flat surfaces (#FFFFFF canvas, #F9F9F9 sidebar, #F3F3F3 hover, #EEEFEF selected, #191C1D single primary CTA) with paired dark mode (#111315/#181B1F) and zero dark/military green.",
+      "implementation": [
+        "web/play-style.css",
+        "index.html"
+      ],
+      "reason": "Eliminates decorative shadows/gradients and enforces accessible high-contrast readability across light, dark, and forced-colors modes."
+    },
+    {
+      "library": "Project",
+      "component": "2D/3D Graph Projection, WebGL Rasterizer & 9 Procedural Skins",
+      "source": "web/swarm-motion.js",
+      "version": "0.3.0",
+      "mode": "adapted",
+      "mechanism": "Zero-dependency procedural Canvas 2D spring-physics spirits (Inkling, Spark, Aurora, Eclipse, Blossom), 8-leg IK gait robots (Glaze, Porcelain, Ink, Original), and synchronous ResizeObserver canvas redraw.",
+      "implementation": [
+        "web/play-app.js",
+        "web/swarm-motion.js",
+        "web/model.js",
+        "web/gpu.js",
+        "web/action-map.js",
+        "web/demo-graph.js"
+      ],
+      "reason": "Provides full interactive play experience on static GitHub Pages with zero external assets, zero backend polling, and zero private filesystem data."
+    }
+  ],
+  "aesthetic_review": [
+    {
+      "dimension": "hierarchy",
+      "before": 0,
+      "after": 2,
+      "evidence": "Single sticky sidebar cleanly separates Play Graph, 9-Skin Market, and Work-Off Boundary; 1440x900 first fold keeps all 5 islands, 5 robots, toolbar, and playback bar visible."
+    },
+    {
+      "dimension": "layout_and_responsiveness",
+      "before": 1,
+      "after": 2,
+      "evidence": "Strict ui-kb audit passed across 1440x900, 768x900, 390x844, and 320x568 with 0 overflow, 0 orphan rows (featured span on odd 2-col mobile grid), and crisp 1:1 canvas aspect ratio."
+    },
+    {
+      "dimension": "interaction_and_motion",
+      "before": 1,
+      "after": 2,
+      "evidence": "Playwright closed-loop test verified 2D/3D toggle, WASD roam mode, Spark style editor, skin drag-and-rebound, filters, command palette, bookmarks, and local JSON import error/success states."
+    }
+  ],
+  "verification": [
+    {
+      "check": "ui-kb audit --strict across /, #skins, #play-mode at 1440x900, 768x900, 390x844, 320x568",
+      "status": "PASS",
+      "evidence": "exit 0 on all 3 views; hard_failures=[], warnings=[]"
+    },
+    {
+      "check": "Playwright closed-loop click & drag verification + real screenshot inspection",
+      "status": "PASS",
+      "evidence": "0 page errors, 0 console errors, 0 failed requests; visually inspected graph-overview.png, graph-dark-3d.png, skin-market.png, social-preview.png, and 320x568/768x900 renders."
+    },
+    {
+      "check": "Python unit tests + default work-off guard + repo privacy guard",
+      "status": "PASS",
+      "evidence": "21/21 unittest tests pass including work-disabled exit code 3 checks and full-repo forbidden-path scan."
+    }
+  ],
+  "limitations": [
+    "macOS native desktop pet (ink-play Swift app) remains in the separate local archive and is not bundled into this zero-dependency static Web + Python repository.",
+    "Browser local JSON import renders in memory only and does not persist across page reloads."
+  ]
+}

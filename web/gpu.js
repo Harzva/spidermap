@@ -1,0 +1,21 @@
+/* Optional WebGL raster backend. The Canvas overlay handles labels, focus and replay. */
+(function(root){'use strict';
+  function create(canvas){
+    let gl=null,program=null,attrs=null,pointUniform=null,lost=false;
+    const batch=()=>({data:new Float32Array(4096),used:0,capacity:0,buffer:null});
+    const lines=batch(),points=batch();
+    const colorCache=new Map();
+    function init(){try{gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false,depth:false,preserveDrawingBuffer:false});if(!gl)return false;const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};const vs=shader(gl.VERTEX_SHADER,'attribute vec2 a_pos; attribute vec4 a_color; attribute float a_size; varying vec4 v_color; void main(){gl_Position=vec4(a_pos,0.,1.);gl_PointSize=a_size;v_color=a_color;}');const fs=shader(gl.FRAGMENT_SHADER,'precision mediump float; varying vec4 v_color; uniform bool u_point; void main(){float a=1.;if(u_point){float d=length(gl_PointCoord-vec2(.5));a=1.-smoothstep(.40,.50,d);if(a<=0.)discard;}gl_FragColor=vec4(v_color.rgb,v_color.a*a);}');program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);for(const b of [lines,points]){b.buffer=gl.createBuffer();b.capacity=0;}attrs=['a_pos','a_color','a_size'].map(a=>gl.getAttribLocation(program,a));pointUniform=gl.getUniformLocation(program,'u_point');gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);return true;}catch(e){console.warn('WebGL fallback:',e.message);gl=null;return false;}}
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;canvas.hidden=true;root.dispatchEvent(new Event('spider-renderer-change'));});canvas.addEventListener('webglcontextrestored',()=>{lost=false;gl=null;program=null;root.dispatchEvent(new Event('spider-renderer-change'));});
+    let w=1,h=1,dpr=1,attempted=false;
+    function begin(width,height,ratio,enabled){if(!enabled||lost){canvas.hidden=true;return false;}if(!gl){if(attempted){canvas.hidden=true;return false;}attempted=true;if(!init()){canvas.hidden=true;return false;}}if(gl.isContextLost()){canvas.hidden=true;return false;}w=width;h=height;dpr=ratio;canvas.hidden=false;const W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}lines.used=points.used=0;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return true;}
+    canvas.addEventListener('webglcontextrestored',()=>{attempted=false;});
+    function rgb(hex){if(!colorCache.has(hex)){const n=parseInt(hex.slice(1),16);colorCache.set(hex,[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]);}return colorCache.get(hex);}
+    function vertex(target,p,color,alpha,diameter){const c=rgb(color);let i=target.used;if(i+7>target.data.length){const next=new Float32Array(Math.max(i+7,target.data.length*2));next.set(target.data);target.data=next;}const a=target.data;a[i++]=p.x/w*2-1;a[i++]=1-p.y/h*2;a[i++]=c[0];a[i++]=c[1];a[i++]=c[2];a[i++]=alpha;a[i++]=diameter*dpr;target.used=i;}
+    function line(a,b,c,alpha){vertex(lines,a,c,alpha,1);vertex(lines,b,c,alpha,1);}
+    function point(p,c,alpha,r){vertex(points,p,c,alpha,r*2);}
+    function flush(){if(!gl||lost)return;gl.useProgram(program);for(const [b,pointMode] of [[lines,false],[points,true]]){if(!b.used)continue;gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);const bytes=b.data.byteLength;if(b.capacity<bytes){gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.DYNAMIC_DRAW);b.capacity=bytes;}gl.bufferSubData(gl.ARRAY_BUFFER,0,b.data.subarray(0,b.used));for(let i=0;i<attrs.length;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],[2,4,1][i],gl.FLOAT,false,28,[0,8,24][i]);}gl.uniform1i(pointUniform,pointMode?1:0);gl.drawArrays(pointMode?gl.POINTS:gl.LINES,0,b.used/7);}}
+    return {begin,line,point,flush};
+  }
+  root.SpiderGPU={create};
+})(globalThis);
