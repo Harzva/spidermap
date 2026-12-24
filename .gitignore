@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# OS
+.DS_Store
+
+# Local scan state & private data (NEVER commit)
+foldermap.json
+folder-trail.jsonl
+FOLDERS.md
+.scan.lock
+*.local.json
+state/
+.spidermap/
+observatory/
+CHECKPOINT.md
