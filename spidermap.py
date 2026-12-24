@@ -41,6 +41,7 @@ PLAY_STATIC_ASSETS = {
     "/web/swarm-motion.js": ("web/swarm-motion.js", "text/javascript; charset=utf-8"),
     "/web/demo-graph.js": ("web/demo-graph.js", "text/javascript; charset=utf-8"),
     "/web/sanitized-sample.js": ("web/sanitized-sample.js", "text/javascript; charset=utf-8"),
+    "/web/kb-constellation.js": ("web/kb-constellation.js", "text/javascript; charset=utf-8"),
     "/web/play-app.js": ("web/play-app.js", "text/javascript; charset=utf-8"),
     "/web/play-style.css": ("web/play-style.css", "text/css; charset=utf-8"),
     "/web/mascots.svg": ("web/mascots.svg", "image/svg+xml"),

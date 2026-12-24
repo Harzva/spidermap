@@ -8,6 +8,7 @@
   const SA = window.SpiderActions;
   const DG = window.SpiderDemoGraph;
   const SS = window.SpiderSanitizedSample;
+  const KC = window.SpiderKBConstellation;
   const actors = SM.characters;
 
   const $ = id => document.getElementById(id);
@@ -138,7 +139,7 @@
   let size = { w: 0, h: 0, dpr: 1 };
   let showMinimap = false;
   let isCustomImport = false;
-  let currentDataset = 'real-sanitized'; // real-sanitized | creative-demo | custom-import
+  let currentDataset = 'kb-constellation'; // kb-constellation | real-sanitized | creative-demo | custom-import
 
   const workerPalette = ['#3b82f6', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ec4899'];
   const workerColor = w => workerPalette[[...w].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 0) % workerPalette.length];
@@ -619,21 +620,59 @@
       ctx.stroke();
     }
 
+    // Verified inter-KB cross-links (additive links beyond spanning tree)
+    const crossLinks = Array.isArray(model.raw?.links)
+      ? model.raw.links.filter(l => l && l.relation !== 'spine_member')
+      : [];
+    const crossLinkLabels = [];
+    if (crossLinks.length) {
+      ctx.save();
+      for (const l of crossLinks) {
+        if (!ids.has(l.from) || !ids.has(l.to)) continue;
+        const a = pts.get(l.from), b = pts.get(l.to);
+        if (!a || !b || (!on(a, 120) && !on(b, 120))) continue;
+        const hi = local && (local === l.from || local === l.to);
+        const relColor = l.relation === 'dedup_overlap'
+          ? (theme === 'dark' ? '#38bdf8' : '#0284c7')
+          : l.relation === 'dual_lens'
+            ? (theme === 'dark' ? '#a78bfa' : '#7c3aed')
+            : tc.edgeHi;
+        ctx.strokeStyle = hi ? tc.edgeHi : relColor;
+        ctx.globalAlpha = hi ? 0.96 : 0.72;
+        ctx.lineWidth = hi ? 2.2 : 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        if (hi) {
+          crossLinkLabels.push({
+            mx: (a.x + b.x) / 2,
+            my: (a.y + b.y) / 2,
+            lbl: l.label || (l.overlap ? `${l.overlap} shared` : l.relation),
+            color: relColor
+          });
+        }
+      }
+      ctx.restore();
+    }
+
     // Nodes
     const order = dimension === 3 ? [...pts].sort((a, b) => b[1].z - a[1].z) : pts;
     hitPoints = [];
     const occupied = showMinimap ? [{ x: w - 170, y: h - 118, w: 162, h: 108 }] : [];
     const labels = [];
     const dense = ids.size > 400;
+    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
 
     for (const [id, p] of order) {
       if (!on(p, 16)) continue;
       const n = model.byId.get(id);
       const depth = model.depth.get(id);
       const active = id === local || id === selected;
-      let radius = depth === 0 ? 7 : depth === 1 ? (dense ? 3.8 : 4.4) : (dense ? 2.2 : 3);
+      let radius = depth === 0 ? 7.5 : depth === 1 ? (isKb ? 5.8 : (dense ? 3.8 : 4.4)) : (dense ? 2.2 : 3);
       radius *= dimension === 3 ? Math.sqrt(p.scale) : 1;
-      if (active) radius = Math.max(6.2, radius + 1.4);
+      if (active) radius = Math.max(6.4, radius + 1.4);
       const alpha = active ? 1 : local && !neighborhood.has(id) ? 0.32 : (dense && depth > 1 ? 0.78 : 0.92);
       const color = nodeColor(n, tc);
       if (useGPU) gpu.point(p, color, alpha, radius);
@@ -653,7 +692,7 @@
         ctx.stroke();
       }
       hitPoints.push({ id, x: p.x, y: p.y, r: Math.max(8, radius + 4) });
-      if (active || depth === 0 || (depth === 1 && zoom > (dense ? 0.45 : 0.55) && labels.length < 34)) {
+      if (active || depth === 0 || (isKb && depth === 1 && labels.length < 24) || (depth === 1 && zoom > (dense ? 0.45 : 0.55) && labels.length < 34)) {
         labels.push({ p, n, id, depth, active });
       }
     }
@@ -661,8 +700,9 @@
     let labelCount = 0;
     for (const { p, n, id, depth, active } of labels.sort((a, b) => Number(b.active) - Number(a.active) || a.depth - b.depth)) {
       if (!active && depth > 0 && labelCount >= 28) continue;
-      ctx.font = (depth === 0 || active ? '600 12px ' : '11px ') + 'system-ui, -apple-system, sans-serif';
-      const short = n.folder.length > 26 ? n.folder.slice(0, 24) + '…' : n.folder;
+      ctx.font = (depth === 0 || active || (isKb && depth === 1) ? '600 12px ' : '11px ') + 'system-ui, -apple-system, sans-serif';
+      const rawLabel = isKb && n.display_label ? n.display_label : n.folder;
+      const short = rawLabel.length > 26 ? rawLabel.slice(0, 24) + '…' : rawLabel;
       const t = depth === 0 && w >= 520 ? `${short} · ${num(model.sizes.get(id))}` : short;
       const tw = Math.min(w - 24, ctx.measureText(t).width + 10);
       for (const [dx, dy] of [[10, -18], [10, 4], [-tw - 10, -18], [-tw - 10, 4], [-tw / 2, 12], [-tw / 2, -26]]) {
@@ -681,6 +721,34 @@
         labelCount++;
         break;
       }
+    }
+
+    // Render hovered/selected cross-link labels only where collision-free against occupied rects
+    if (crossLinkLabels.length && w >= 520) {
+      ctx.save();
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      for (const { mx, my, lbl, color } of crossLinkLabels) {
+        const lw = Math.min(w - 24, ctx.measureText(lbl).width + 10);
+        for (const [ox, oy] of [[0, 0], [0, -18], [0, 18], [0, -34], [0, 34], [-lw * 0.45, -18], [lw * 0.45, -18], [-lw * 0.45, 18], [lw * 0.45, 18]]) {
+          const r = { x: mx - lw / 2 + ox, y: my - 8 + oy, w: lw, h: 16 };
+          if (r.x < 4 || r.x + r.w > w - 4 || r.y < 40 || r.y + r.h > h - 30) continue;
+          if (occupied.some(o => r.x < o.x + o.w + 4 && r.x + r.w + 4 > o.x && r.y < o.y + o.h + 4 && r.y + r.h + 4 > o.y)) continue;
+          ctx.globalAlpha = 0.96;
+          ctx.fillStyle = tc.labelBg;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(r.x, r.y, r.w, r.h, 4);
+          else ctx.rect(r.x, r.y, r.w, r.h);
+          ctx.fill();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = tc.labelInk;
+          ctx.fillText(lbl, r.x + 5, r.y + 11.5, r.w - 10);
+          occupied.push(r);
+          break;
+        }
+      }
+      ctx.restore();
     }
 
     nodeLabels = occupied;
@@ -724,11 +792,15 @@
       const p = pts.get(row.node_id) || (geometry.pos.has(row.node_id) ? project(geometry.pos.get(row.node_id)) : null);
       if (!p) continue;
       ctx.font = '600 11px system-ui';
-      const w = Math.min(156, Math.max(98, ctx.measureText(row.worker).width + 44));
+      const maxCardW = size.w < 600 ? 116 : 156;
+      const w = Math.min(maxCardW, Math.max(94, ctx.measureText(row.worker).width + 42));
       anchors.push({ ...row, px: p.x, py: p.y, w, title: row.worker, shortState: row.location?.folder || '图谱漫游' });
     }
     const placed = SA.place(anchors, size.w, size.h, nodeLabels);
+    const padX = 6, topPad = 40, botPad = 36;
     for (const a of placed) {
+      a.x = Math.max(padX, Math.min(Math.max(padX, size.w - a.w - padX), a.x));
+      a.y = Math.max(topPad, Math.min(Math.max(topPad, size.h - a.h - botPad), a.y));
       a.flip = spiderSkin === 'spark' && a.px > a.x + a.w;
       a.sx = Math.round(a.x + (a.flip ? a.w - 18 : 18));
       a.sy = Math.round(a.y + 16);
@@ -1128,15 +1200,64 @@
   })();
 
   // ===== Node Selection & Playback =====
+  function renderLegend() {
+    const legend = $('stageLegend');
+    if (!legend) return;
+    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
+    const items = isKb
+      ? [
+          ['dot checked', '已索引 KB'],
+          ['dot knowledge', '知识与线索'],
+          ['dot pending', '类别星簇'],
+          ['dot boundary', '协议/仅元数据'],
+          ['legend-dash', '跨库关联']
+        ]
+      : [
+          ['dot checked', '已展开'],
+          ['dot knowledge', '知识线索'],
+          ['dot pending', '待探索'],
+          ['dot boundary', '其他/待核']
+        ];
+    legend.replaceChildren(...items.map(([cls, label]) => {
+      const span = el('span');
+      const icon = el('i', '', cls);
+      span.append(icon, document.createTextNode(label));
+      return span;
+    }));
+  }
+
+  function renderDatasetMeta() {
+    const box = $('datasetMeta');
+    if (!box) return;
+    const m = model?.raw?.meta;
+    if (isCustomImport) {
+      box.textContent = `本地 JSON · ${num(model?.nodes.length || 0)} 节点（仅浏览器内存）`;
+    } else if (currentDataset === 'kb-constellation' && m) {
+      box.textContent = `${m.total_kbs} KBs · ${num(m.raw_records)} raw / ${num(m.unique_records)} unique · metadata/protocol-only`;
+    } else if (currentDataset === 'real-sanitized' && m) {
+      box.textContent = `${num(m.source_total_dirs)} dirs · ${m.source_roots} roots · ${num(m.sample_nodes)} sample (${m.sample_zones} zones)`;
+    } else {
+      box.textContent = `轻量演示 · ${num(model?.nodes.length || 0)} 节点 · 5 座虚构群岛`;
+    }
+  }
+
   function renderNodeStrip() {
+    const m = model?.raw?.meta;
     if (!model || !selected || !model.byId.has(selected)) {
-      const m = model?.raw?.meta;
-      $('nodeTitle').textContent = isCustomImport
-        ? '已导入本地目录图（纯浏览器内存渲染）'
-        : currentDataset === 'real-sanitized' && m
-          ? `本机真实扫描脱敏样例（抽样自 ${num(m.source_total_dirs)} 目录 · 零私人路径）`
-          : '点击任意节点或小机器人查看详情';
-      $('nodeSub').textContent = model ? `当前展示 ${num(model.nodes.length)} 节点 · ${model.roots.length} 个根区 · 拖动旋转 / 滚轮缩放 / 点击「▷ 巡游」自由操控` : '';
+      if (isCustomImport) {
+        $('nodeTitle').textContent = '已导入本地目录图（纯浏览器内存渲染）';
+      } else if (currentDataset === 'kb-constellation' && m) {
+        $('nodeTitle').textContent = `12-KB Agent OS 知识星图（${m.total_kbs} KBs · metadata/protocol-only）`;
+      } else if (currentDataset === 'real-sanitized' && m) {
+        $('nodeTitle').textContent = `脱敏实扫版图（抽样自 ${num(m.source_total_dirs)} 目录 · ${m.source_roots} 根）`;
+      } else {
+        $('nodeTitle').textContent = '点击任意节点或小机器人查看详情';
+      }
+      $('nodeSub').textContent = currentDataset === 'kb-constellation' && !isCustomImport && m
+        ? `${num(m.raw_records)} raw / ${num(m.unique_records)} unique · ${m.dedup_overlap} 去重重叠 · ${m.cross_links} 跨库关联 · 默认纯娱乐零扫盘`
+        : model
+          ? `当前展示 ${num(model.nodes.length)} 节点 · ${model.roots.length} 个根区 · 拖动旋转 / 滚轮缩放 / 点击「▷ 巡游」自由操控`
+          : '';
       $('nodeFocusBtn').disabled = true;
       $('nodeStarBtn').disabled = true;
       $('nodeStarBtn').textContent = '☆ 收藏';
@@ -1145,9 +1266,21 @@
     const n = model.byId.get(selected);
     const ev = model.events.get(selected);
     const saved = bookmarks.has(selected);
-    const prefix = currentDataset === 'real-sanitized' && !isCustomImport ? '脱敏路径 ' : '路径 ';
-    $('nodeTitle').textContent = `${n.folder} · ${n.area}`;
-    $('nodeSub').textContent = `${prefix}${n.path} · 第 #${ev.seq} 步由 ${ev.worker} 途经 · 子树 ${num(model.sizes.get(n.id))} 节点`;
+    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
+    if (isKb) {
+      const extras = [];
+      if (typeof n.records === 'number') extras.push(`${num(n.records)} records`);
+      if (n.epistemic) extras.push(n.epistemic);
+      if (n.description) extras.push(n.description);
+      else extras.push(`子树 ${num(model.sizes.get(n.id))} 节点`);
+      $('nodeTitle').textContent = `${n.display_label || n.folder} · ${n.area}`;
+      $('nodeSub').textContent = extras.join(' · ');
+    } else {
+      const prefix = currentDataset === 'real-sanitized' && !isCustomImport ? '脱敏路径 ' : '路径 ';
+      const bucket = n.count_bucket ? ` · 规模 ${n.count_bucket}` : '';
+      $('nodeTitle').textContent = `${n.folder} · ${n.area}`;
+      $('nodeSub').textContent = `${prefix}${n.path}${bucket} · 第 #${ev.seq} 步由 ${ev.worker} 途经 · 子树 ${num(model.sizes.get(n.id))} 节点`;
+    }
     $('nodeFocusBtn').disabled = false;
     $('nodeFocusBtn').textContent = focus === selected ? '返回全局' : '查看子树';
     $('nodeStarBtn').disabled = false;
@@ -1212,10 +1345,13 @@
 
   function renderCoverage() {
     if (!model) return;
+    const isKb = currentDataset === 'kb-constellation' && !isCustomImport;
     const host = $('coverPanel');
     host.replaceChildren(
-      el('h2', '知识岛屿分布'),
-      el('p', '点击任意岛屿即可聚焦该分支，或在图谱视图中自由巡游。', 'muted')
+      el('h2', isKb ? '12-KB 知识星图分区分布' : '知识岛屿分布'),
+      el('p', isKb
+        ? '12 KBs · 6,581 raw / 6,458 unique · 123 去重重叠 · research-project-kb 与 experiment-kb 仅含元数据/协议。'
+        : '点击任意岛屿即可聚焦该分支，或在图谱视图中自由巡游。', 'muted')
     );
     const bars = el('div', '', 'cover-bars');
     for (const [area, c] of [...M.coverage(model)].sort((a, b) => (b[1][0] + b[1][1] + b[1][2]) - (a[1][0] + a[1][1] + a[1][2]))) {
@@ -1223,7 +1359,7 @@
       const head = el('div', '', 'cover-row-head');
       const btn = el('button', area);
       btn.onclick = () => { focus = null; $('areaFilter').value = area; setMode('graph'); };
-      head.append(btn, el('span', `${num(c[0])} 已探索 · ${num(c[1])} 待探索`, 'muted'));
+      head.append(btn, el('span', isKb ? `${num(c[0])} 已索引 · ${num(c[2])} 协议/仅元` : `${num(c[0])} 已探索 · ${num(c[1])} 待探索`, 'muted'));
       const track = el('div', '', 'cover-track');
       const total = Math.max(1, c[0] + c[1] + c[2]);
       ['i', 'em', 'strong'].forEach((tag, idx) => {
@@ -1235,10 +1371,14 @@
       bars.append(row);
     }
     const tiles = el('div', '', 'island-tiles');
-    for (const id of model.roots) {
+    const tileIds = isKb && model.roots.length === 1 ? model.children.get(model.roots[0]) : model.roots;
+    for (const id of tileIds) {
       const n = model.byId.get(id);
       const b = el('button', '', 'island-tile');
-      b.append(el('b', n.folder), el('small', `${num(model.sizes.get(id))} 个节点 · 点击进入子树`));
+      const desc = isKb
+        ? `${num(n.records || 0)} 条 · ${n.epistemic || 'metadata'}`
+        : `${num(model.sizes.get(id))} 个节点 · 点击进入子树`;
+      b.append(el('b', isKb ? (n.display_label || n.folder) : n.folder), el('small', desc));
       b.onclick = () => {
         $('areaFilter').value = '';
         $('search').value = '';
@@ -1263,12 +1403,17 @@
       renderCoverage();
     }
     $('clearFocusBtn').hidden = !focus || mode === 'cover';
+    const m = model?.raw?.meta;
     const defaultLabel = isCustomImport
       ? '本地导入图谱'
-      : currentDataset === 'real-sanitized'
-        ? '本机脱敏样例（抽样自 45,347 目录）'
-        : '示例知识群岛';
+      : currentDataset === 'kb-constellation' && m
+        ? `12-KB 知识星图 · ${num(m.raw_records)} raw / ${num(m.unique_records)} unique`
+        : currentDataset === 'real-sanitized' && m
+          ? `脱敏实扫版图（抽样自 ${num(m.source_total_dirs)} 目录）`
+          : '轻量演示 · 奇想群岛';
     $('viewLabel').textContent = mode === 'knowledge' ? '知识线索视图' : focus ? `${nodeName(focus)} · 子树` : defaultLabel;
+    renderLegend();
+    renderDatasetMeta();
     refreshMatches();
     renderTree();
     renderCrewBar();
@@ -1294,13 +1439,19 @@
   }
 
   function selectDataset(kind) {
-    currentDataset = kind === 'creative-demo' ? 'creative-demo' : 'real-sanitized';
+    currentDataset = kind === 'creative-demo'
+      ? 'creative-demo'
+      : kind === 'real-sanitized'
+        ? 'real-sanitized'
+        : 'kb-constellation';
     for (const btn of document.querySelectorAll('[data-dataset-pick]')) {
       btn.setAttribute('aria-pressed', String(btn.dataset.datasetPick === currentDataset));
     }
-    const snap = currentDataset === 'real-sanitized' && SS
-      ? SS.buildSanitizedSnapshot()
-      : DG.createDemoSnapshot();
+    const snap = currentDataset === 'kb-constellation' && KC
+      ? KC.buildConstellationSnapshot()
+      : currentDataset === 'real-sanitized' && SS
+        ? SS.buildSanitizedSnapshot()
+        : DG.createDemoSnapshot();
     loadSnapshot(snap, false);
   }
 
@@ -1535,8 +1686,9 @@
     const q = cmdInput.value.trim().toLowerCase();
     const items = [
       { kind: 'cmd', label: '▷ 开始 / 退出小蜘蛛巡游', sub: '在图谱中用鼠标或 WASD 自由操控', run: () => { setView('graph'); roamCtrl.active ? roamCtrl.stop() : roamCtrl.start(); } },
-      { kind: 'cmd', label: '切换到本机脱敏样例 (1,096 节点)', sub: '抽样自真实 45,347 目录多盘扫描 · 全量白名单脱敏', run: () => { setView('graph'); selectDataset('real-sanitized'); } },
-      { kind: 'cmd', label: '切换到奇想群岛样例 (87 节点)', sub: '5 座轻量创意主题知识群岛', run: () => { setView('graph'); selectDataset('creative-demo'); } },
+      { kind: 'cmd', label: '切换到 12-KB 知识星图 (332 节点)', sub: '12 KBs · 6,581 raw / 6,458 unique · metadata/protocol-only', run: () => { setView('graph'); selectDataset('kb-constellation'); } },
+      { kind: 'cmd', label: '切换到脱敏实扫版图 (1,319 节点)', sub: '抽样自真实 46,046 目录 / 21 根扫描 · 严格白名单脱敏', run: () => { setView('graph'); selectDataset('real-sanitized'); } },
+      { kind: 'cmd', label: '切换到轻量演示 (87 节点)', sub: '5 座轻量创意主题知识群岛', run: () => { setView('graph'); selectDataset('creative-demo'); } },
       { kind: 'cmd', label: '切换 2D / 3D 图谱视图', sub: '体验三维星图旋转', run: () => { setView('graph'); setDimension(dimension === 2 ? 3 : 2); } },
       { kind: 'cmd', label: '打开小机器人皮肤市场 (9款免费)', sub: '试穿小墨、星芒、极光水母、日蚀环、樱花与 4 款机器人', run: () => setView('skins') },
       { kind: 'cmd', label: '查看纯娱乐边界与默认关闭清单', sub: '确认扫盘与后台工作功能默认关闭', run: () => setView('play-mode') },
@@ -2005,7 +2157,7 @@
 
   // ===== Boot =====
   applyTheme(theme, false);
-  selectDataset('real-sanitized');
+  selectDataset('kb-constellation');
   syncTouchBtn();
 
   const initialHash = location.hash.replace(/^#/, '');

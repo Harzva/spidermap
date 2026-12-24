@@ -68,7 +68,7 @@ class TestSpiderMap(unittest.TestCase):
                 self.assertTrue(mode["read_only"])
                 self.assertEqual(mode["skins"], 9)
 
-            for path in ("/", "/web/play-app.js", "/web/swarm-motion.js", "/web/demo-graph.js", "/web/sanitized-sample.js", "/web/mascots.svg"):
+            for path in ("/", "/web/play-app.js", "/web/swarm-motion.js", "/web/demo-graph.js", "/web/sanitized-sample.js", "/web/kb-constellation.js", "/web/mascots.svg"):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=3) as resp:
                     self.assertEqual(resp.status, 200)
                     self.assertGreater(len(resp.read()), 100)
@@ -169,38 +169,48 @@ class TestSpiderMap(unittest.TestCase):
         import re
 
         sample_js = (Path(__file__).resolve().parent.parent / "web" / "sanitized-sample.js").read_text(encoding="utf-8")
-        m = re.search(r"const PACK = (\{.*\});", sample_js)
-        self.assertIsNotNone(m, "PACK payload not found in sanitized-sample.js")
-        pack = json.loads(m.group(1))
+        pack_line = next((ln.strip() for ln in sample_js.splitlines() if ln.strip().startswith("const PACK = ")), None)
+        self.assertIsNotNone(pack_line, "PACK payload not found in sanitized-sample.js")
+        pack = json.loads(pack_line[len("const PACK = "):-1])
         rows = pack["rows"]
-        self.assertGreaterEqual(len(rows), 1000)
+        self.assertGreaterEqual(len(rows), 1200)
+        self.assertEqual(pack["meta"]["source_total_dirs"], 46046)
+        self.assertEqual(pack["meta"]["source_roots"], 21)
 
         allow_generic = {
-            "src", "source", "docs", "doc", "documentation", "tests", "test", "scripts",
-            "assets", "public", "web", "server", "client", "api", "app", "apps", "cli",
-            "lib", "pkg", "packages", "modules", "components", "styles", "css", "js",
-            "images", "img", "icons", "fonts", "audio", "video", "media", "templates",
-            "tools", "utils", "config", "configs", "schemas", "data", "models", "notebooks",
-            "notes", "papers", "research", "knowledge", "wiki", "references", "guides",
-            "specs", "reports", "benchmarks", "evals", "fixtures", "examples", "demos",
-            "samples", "plugins", "skills", "workflows", "hooks", "prompts", "releases",
-            "archive", "drafts", "outputs", "evidence", "views", "pages", "routes",
-            "services", "core", "common", "shared", "types", "bin", "cmd", "internal",
-            "static", "locales", "i18n", "ui", "ux", "layout", "state", "store", "db",
-            "migrations", "figures", "charts", "tables", "slides", "design",
-            "themes", "presets", "rules", "agents", "mcp", "runtime", "engine", "viewer",
+            "agent-hub", "agents", "api", "app", "apps", "archive", "assets", "atlas",
+            "audio", "audio-fx", "benchmarks", "bin", "build-pkg", "catalog", "charts",
+            "cli", "client", "cmd", "common", "components", "config", "configs",
+            "context-hub", "context-press", "core", "css", "data", "dataset", "datasets",
+            "demos", "design", "doc", "docs", "documentation", "domains", "drafts",
+            "eng-builds", "engine", "evals", "evidence", "examples", "exports", "figures",
+            "fixtures", "fonts", "guides", "hooks", "i18n", "icons", "images", "img",
+            "instances", "internal", "js", "kb-index", "knowledge", "layout", "lenses",
+            "lib", "locales", "media", "migrations", "models", "modules", "motion-lab",
+            "notebooks", "notes", "open-source", "outputs", "packages", "pages", "papers",
+            "pkg", "plugins", "presets", "prompts", "proto-spec", "public", "ref-projects",
+            "references", "registry", "releases", "renders", "reports", "research",
+            "research-notes", "routes", "rsi-research", "rules", "runtime", "samples",
+            "sandbox-ws", "schemas", "scripts", "server", "services", "shared", "skills",
+            "slides", "source", "spec-kit", "specs", "src", "state", "static", "store",
+            "styles", "tables", "templates", "test", "tests", "themes", "toolchains",
+            "tools", "tools-lib", "types", "ui", "ui-assets", "utils", "video", "viewer",
+            "views", "web", "wiki", "workflows", "db",
         }
-        anon_re = re.compile(r"^(?:project|workspace|kb|topic|guide|module|suite|bundle|artifact|draft|dir)-\d+$")
+        anon_re = re.compile(
+            r"^(?:project|workspace|kb|kb-topic|topic|guide|module|suite|bundle|artifact|draft|draft-set|output-set|research-notes|dir|pkg)-\d+$"
+        )
         root_names = {label for _, label in pack["roots"]}
         for slug, label in pack["roots"]:
-            self.assertRegex(slug, r"^disk-[a-e]$")
-            self.assertRegex(label, r"^Disk-[A-E] · ")
+            self.assertRegex(slug, r"^zone-[a-z]+$")
+            self.assertRegex(label, r"^Zone-[A-H] · ")
         for w in pack["workers"]:
             self.assertRegex(w, r"^小蜘蛛-[A-F]$")
 
         for idx, row in enumerate(rows):
-            p_idx, r_idx, folder, role_idx, cov_idx, w_idx, b_idx = row
+            p_idx, r_idx, folder, role_idx, cov_idx, w_idx, b_idx, bucket_idx = row
             self.assertLess(p_idx, idx, "Parent must appear before child in trail order")
+            self.assertIn(bucket_idx, range(len(pack["buckets"])))
             if p_idx < 0:
                 self.assertIn(folder, root_names)
             else:
@@ -208,6 +218,16 @@ class TestSpiderMap(unittest.TestCase):
                     folder in allow_generic or bool(anon_re.fullmatch(folder)),
                     f"Non-allowlisted folder token leaked at row {idx}: {folder!r}",
                 )
+
+    def test_kb_constellation_metadata_and_zero_leak(self):
+        kb_js = (Path(__file__).resolve().parent.parent / "web" / "kb-constellation.js").read_text(encoding="utf-8")
+        self.assertIn("SpiderKBConstellation", kb_js)
+        self.assertIn('"raw_records":6581', kb_js.replace(" ", ""))
+        self.assertIn('"unique_records":6458', kb_js.replace(" ", ""))
+        self.assertIn('"total_kbs":12', kb_js.replace(" ", ""))
+        self.assertIn('"dedup_overlap":123', kb_js.replace(" ", ""))
+        self.assertIn("protocol-only", kb_js)
+        self.assertIn("metadata-only", kb_js)
 
     def test_no_personal_paths_in_repo(self):
         repo_root = Path(__file__).resolve().parent.parent

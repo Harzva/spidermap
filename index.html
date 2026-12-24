@@ -3,24 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SpiderMap（小蜘蛛）— 2D/3D 交互知识图谱 & 9 款小机器人游乐场</title>
-  <meta name="description" content="SpiderMap 纯娱乐交互 Web 端：2D/3D 知识图谱漫游、小墨/星芒/极光水母/日蚀环/樱花与 4 款八足小机器人皮肤市场。默认关闭所有扫盘与后台工作功能，开箱即玩。" />
+  <title>SpiderMap（小蜘蛛）— 12-KB 知识星图、2D/3D 拓扑与 9 款小机器人游乐场</title>
+  <meta name="description" content="SpiderMap v0.4.0 纯娱乐交互 Web 端：12-KB Agent OS 知识星图、46,046 目录真实脱敏拓扑、2D/3D 漫游与 9 款免费小机器人皮肤市场。默认关闭所有扫盘与后台工作功能，开箱即玩。" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://harzva.github.io/spidermap/" />
-  <meta property="og:title" content="SpiderMap（小蜘蛛）— 2D/3D 知识图谱 & 9 款小机器人游乐场" />
-  <meta property="og:description" content="默认纯娱乐模式（不扫盘、不驻留、不干活）：2D/3D 交互知识图谱、WASD 自由巡游、9 款免费可拖拽小机器人与灵体皮肤。" />
+  <meta property="og:title" content="SpiderMap（小蜘蛛）— 12-KB 知识星图 & 9 款小机器人游乐场" />
+  <meta property="og:description" content="默认纯娱乐模式（不扫盘、不驻留、不干活）：12-KB 知识星图（6,581 raw / 6,458 unique）、46,046 目录脱敏拓扑、9 款免费可拖拽小机器人皮肤。" />
   <meta property="og:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23191C1D'/%3E%3Cg stroke='%2393C5FD' stroke-width='1.7' fill='none' stroke-linecap='round'%3E%3Cpath d='M16 6v20M6 11l20 10M6 21l20-10'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4.4' fill='%23FFFFFF'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./web/play-style.css" />
-  <script defer src="./web/model.js"></script>
-  <script defer src="./web/gpu.js"></script>
-  <script defer src="./web/action-map.js"></script>
-  <script defer src="./web/swarm-motion.js"></script>
-  <script defer src="./web/demo-graph.js"></script>
-  <script defer src="./web/sanitized-sample.js"></script>
-  <script defer src="./web/play-app.js"></script>
+  <link rel="stylesheet" href="./web/play-style.css?v=0.4.0" />
+  <script defer src="./web/model.js?v=0.4.0"></script>
+  <script defer src="./web/gpu.js?v=0.4.0"></script>
+  <script defer src="./web/action-map.js?v=0.4.0"></script>
+  <script defer src="./web/swarm-motion.js?v=0.4.0"></script>
+  <script defer src="./web/demo-graph.js?v=0.4.0"></script>
+  <script defer src="./web/sanitized-sample.js?v=0.4.0"></script>
+  <script defer src="./web/kb-constellation.js?v=0.4.0"></script>
+  <script defer src="./web/play-app.js?v=0.4.0"></script>
 </head>
 <body>
   <!-- Mobile / Tablet Sticky Bar -->
@@ -54,7 +55,7 @@
         </span>
         <div class="brand-text">
           <div class="brand-title">SpiderMap</div>
-          <div class="brand-sub">小蜘蛛游乐场 · v0.3.1</div>
+          <div class="brand-sub">小蜘蛛游乐场 · v0.4.0</div>
         </div>
       </div>
 
@@ -80,10 +81,7 @@
 
       <!-- Graph Tree Filter (Single visible search input on page) -->
       <div class="sidebar-tree-wrap" id="sidebarTreeWrap">
-        <div class="dataset-strip" role="group" aria-label="切换展示样例">
-          <button type="button" data-dataset-pick="real-sanitized" aria-pressed="true" title="抽样自 45,347 目录真实多盘扫描，已全量白名单脱敏">本机脱敏样例</button>
-          <button type="button" data-dataset-pick="creative-demo" aria-pressed="false" title="5 座虚构创意知识群岛">奇想群岛</button>
-        </div>
+        <div id="datasetMeta" class="dataset-meta">12 KBs · 6,581 raw / 6,458 unique · metadata/protocol-only</div>
         <input id="search" class="sidebar-search" type="search" placeholder="筛选图谱节点…" aria-label="筛选图谱节点" />
         <div class="sidebar-filters">
           <select id="areaFilter" class="sidebar-select" aria-label="按岛屿筛选">
@@ -118,7 +116,12 @@
       <section id="view-graph" class="view-panel is-active" aria-label="知识图谱游乐场">
         <div class="graph-layout">
           <div class="graph-toolbar">
-            <div class="toolbar-group">
+            <div class="toolbar-group toolbar-primary">
+              <div class="seg-group dataset-seg" role="group" aria-label="切换展示数据集">
+                <button type="button" data-dataset-pick="kb-constellation" aria-pressed="true" title="12 KBs · 6,581 raw / 6,458 unique · metadata/protocol-only">12-KB 知识星图</button>
+                <button type="button" data-dataset-pick="real-sanitized" aria-pressed="false" title="抽样自 46,046 目录 / 21 扩展根真实扫描，严格白名单脱敏">脱敏实扫版图</button>
+                <button type="button" data-dataset-pick="creative-demo" aria-pressed="false" title="5 座虚构创意知识群岛（87 节点）">轻量演示</button>
+              </div>
               <div class="seg-group" role="group" aria-label="图谱模式">
                 <button type="button" id="graphTab" aria-pressed="true">探索图谱</button>
                 <button type="button" id="coverTab" aria-pressed="false">岛屿分布</button>
@@ -163,17 +166,18 @@
             <canvas id="rover" hidden aria-hidden="true"></canvas>
 
             <div class="stage-hud-top">
-              <span id="viewLabel" class="stage-pill">示例知识群岛</span>
+              <span id="viewLabel" class="stage-pill">12-KB 知识星图</span>
               <span id="sceneCount" class="stage-meta"></span>
               <span id="viewHint" class="stage-meta">滚轮缩放 · 拖动平移</span>
               <button type="button" id="clearFocusBtn" hidden>返回全局</button>
             </div>
 
-            <div class="stage-legend" aria-hidden="true">
-              <span><i class="dot checked"></i>已展开</span>
-              <span><i class="dot knowledge"></i>知识线索</span>
-              <span><i class="dot pending"></i>待探索</span>
-              <span><i class="dot boundary"></i>其他/待核</span>
+            <div id="stageLegend" class="stage-legend" aria-hidden="true">
+              <span><i class="dot checked"></i>已索引 KB</span>
+              <span><i class="dot knowledge"></i>知识与线索</span>
+              <span><i class="dot pending"></i>类别星簇</span>
+              <span><i class="dot boundary"></i>协议/仅元数据</span>
+              <span><i class="legend-dash"></i>跨库关联</span>
             </div>
 
             <canvas id="miniMap" hidden aria-label="俯视小地图，点击或拖动平移"></canvas>
@@ -294,9 +298,9 @@
       <section id="view-play-mode" class="view-panel" aria-label="纯娱乐模式与默认关闭清单">
         <div class="boundary-wrap">
           <div class="boundary-hero">
-            <p class="boundary-eyebrow">PURE PLAY BY DEFAULT · v0.3.0</p>
+            <p class="boundary-eyebrow">PURE PLAY BY DEFAULT · v0.4.0</p>
             <h1>纯娱乐优先：只陪你玩图谱，默认不替你干活</h1>
-            <p>SpiderMap v0.3.0 已将所有涉及本机目录扫描、文件监视、Agent 协同与后台驻留的「工作功能」默认关闭。无论是打开在线 GitHub Pages，还是在本地运行 CLI，默认只提供 2D/3D 知识图谱观赏与 9 款小机器人互动。</p>
+            <p>SpiderMap v0.4.0 已将所有涉及本机目录扫描、文件监视、Agent 协同与后台驻留的「工作功能」默认关闭。无论是打开在线 GitHub Pages，还是在本地运行 CLI，默认只提供 12-KB 知识星图、脱敏拓扑漫游、轻量演示与 9 款小机器人互动。</p>
           </div>
 
           <div class="boundary-cols">
@@ -304,8 +308,12 @@
               <h2>默认开启 · 纯娱乐体验 <span class="tag-on">默认 ON</span></h2>
               <ul class="boundary-list">
                 <li>
-                  <strong>本机真实扫描脱敏样例（1,096 节点）</strong>
-                  <span>抽样自真实 45,347 目录 / 20,243 已查首层的多盘拓扑，所有盘符、用户名、工程名与私有目录已按严格白名单脱敏为匿名代号，同时支持切换轻量「奇想群岛」样例。</span>
+                  <strong>12-KB Agent OS 知识星图（332 节点 · 默认）</strong>
+                  <span>汇总 12 个已索引知识库（6,581 raw / 6,458 unique，123 去重重叠）与 4 条跨库关联，严格仅含脱敏元数据与协议摘要（metadata/protocol-only），零私有笔记标题与正文。</span>
+                </li>
+                <li>
+                  <strong>脱敏实扫版图（1,319 节点 · 8 大匿名功能区）</strong>
+                  <span>抽样自真实 46,046 目录 / 20,531 已查首层 / 21 个扩展根 / 3,395 批次的本地扫描拓扑，严格白名单脱敏为匿名代号，并可一键切换 87 节点「轻量演示」。</span>
                 </li>
                 <li>
                   <strong>9 款免费小机器人 &amp; 灵体皮肤</strong>
