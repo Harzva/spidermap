@@ -19,6 +19,7 @@
   <script defer src="./web/action-map.js"></script>
   <script defer src="./web/swarm-motion.js"></script>
   <script defer src="./web/demo-graph.js"></script>
+  <script defer src="./web/sanitized-sample.js"></script>
   <script defer src="./web/play-app.js"></script>
 </head>
 <body>
@@ -53,7 +54,7 @@
         </span>
         <div class="brand-text">
           <div class="brand-title">SpiderMap</div>
-          <div class="brand-sub">小蜘蛛游乐场 · v0.3.0</div>
+          <div class="brand-sub">小蜘蛛游乐场 · v0.3.1</div>
         </div>
       </div>
 
@@ -79,6 +80,10 @@
 
       <!-- Graph Tree Filter (Single visible search input on page) -->
       <div class="sidebar-tree-wrap" id="sidebarTreeWrap">
+        <div class="dataset-strip" role="group" aria-label="切换展示样例">
+          <button type="button" data-dataset-pick="real-sanitized" aria-pressed="true" title="抽样自 45,347 目录真实多盘扫描，已全量白名单脱敏">本机脱敏样例</button>
+          <button type="button" data-dataset-pick="creative-demo" aria-pressed="false" title="5 座虚构创意知识群岛">奇想群岛</button>
+        </div>
         <input id="search" class="sidebar-search" type="search" placeholder="筛选图谱节点…" aria-label="筛选图谱节点" />
         <div class="sidebar-filters">
           <select id="areaFilter" class="sidebar-select" aria-label="按岛屿筛选">
@@ -165,9 +170,10 @@
             </div>
 
             <div class="stage-legend" aria-hidden="true">
-              <span><i class="dot checked"></i>已探索</span>
+              <span><i class="dot checked"></i>已展开</span>
               <span><i class="dot knowledge"></i>知识线索</span>
               <span><i class="dot pending"></i>待探索</span>
+              <span><i class="dot boundary"></i>其他/待核</span>
             </div>
 
             <canvas id="miniMap" hidden aria-label="俯视小地图，点击或拖动平移"></canvas>
@@ -298,8 +304,8 @@
               <h2>默认开启 · 纯娱乐体验 <span class="tag-on">默认 ON</span></h2>
               <ul class="boundary-list">
                 <li>
-                  <strong>2D / 3D 交互知识图谱</strong>
-                  <span>内置 5 座虚构主题知识群岛，支持缩放、旋转、分支聚焦、小地图与轨迹回放。</span>
+                  <strong>本机真实扫描脱敏样例（1,096 节点）</strong>
+                  <span>抽样自真实 45,347 目录 / 20,243 已查首层的多盘拓扑，所有盘符、用户名、工程名与私有目录已按严格白名单脱敏为匿名代号，同时支持切换轻量「奇想群岛」样例。</span>
                 </li>
                 <li>
                   <strong>9 款免费小机器人 &amp; 灵体皮肤</strong>

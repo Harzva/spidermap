@@ -7,6 +7,7 @@
   const SM = window.SpiderMotion;
   const SA = window.SpiderActions;
   const DG = window.SpiderDemoGraph;
+  const SS = window.SpiderSanitizedSample;
   const actors = SM.characters;
 
   const $ = id => document.getElementById(id);
@@ -137,6 +138,7 @@
   let size = { w: 0, h: 0, dpr: 1 };
   let showMinimap = false;
   let isCustomImport = false;
+  let currentDataset = 'real-sanitized'; // real-sanitized | creative-demo | custom-import
 
   const workerPalette = ['#3b82f6', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ec4899'];
   const workerColor = w => workerPalette[[...w].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 0) % workerPalette.length];
@@ -535,7 +537,7 @@
   // ===== Drawing Base & Overlay =====
   function graphScene() {
     const f = filters();
-    const detailed = Boolean(focus || zoom > 0.32 || mode === 'knowledge' || f.q || f.area || model.nodes.length <= 250);
+    const detailed = Boolean(focus || zoom > 0.14 || mode === 'knowledge' || f.q || f.area || model.nodes.length <= 1600);
     const active = [...pulses.map(p => p.event.to), ...actionRows().entries.map(r => r.node_id).filter(Boolean)];
     const key = [matchRevision, detailed, selected, active.join(',')].join('|');
     if (sceneCache?.key === key && sceneCache.model === model) return sceneCache;
@@ -622,16 +624,17 @@
     hitPoints = [];
     const occupied = showMinimap ? [{ x: w - 170, y: h - 118, w: 162, h: 108 }] : [];
     const labels = [];
+    const dense = ids.size > 400;
 
     for (const [id, p] of order) {
       if (!on(p, 16)) continue;
       const n = model.byId.get(id);
       const depth = model.depth.get(id);
       const active = id === local || id === selected;
-      let radius = depth === 0 ? 7 : depth === 1 ? 4.4 : 3;
+      let radius = depth === 0 ? 7 : depth === 1 ? (dense ? 3.8 : 4.4) : (dense ? 2.2 : 3);
       radius *= dimension === 3 ? Math.sqrt(p.scale) : 1;
       if (active) radius = Math.max(6.2, radius + 1.4);
-      const alpha = active ? 1 : local && !neighborhood.has(id) ? 0.35 : 0.92;
+      const alpha = active ? 1 : local && !neighborhood.has(id) ? 0.32 : (dense && depth > 1 ? 0.78 : 0.92);
       const color = nodeColor(n, tc);
       if (useGPU) gpu.point(p, color, alpha, radius);
       else {
@@ -649,8 +652,8 @@
         ctx.arc(p.x, p.y, radius + 4, 0, Math.PI * 2);
         ctx.stroke();
       }
-      hitPoints.push({ id, x: p.x, y: p.y, r: Math.max(9, radius + 5) });
-      if (active || depth === 0 || (depth === 1 && zoom > 0.55 && labels.length < 36)) {
+      hitPoints.push({ id, x: p.x, y: p.y, r: Math.max(8, radius + 4) });
+      if (active || depth === 0 || (depth === 1 && zoom > (dense ? 0.45 : 0.55) && labels.length < 34)) {
         labels.push({ p, n, id, depth, active });
       }
     }
@@ -1127,8 +1130,13 @@
   // ===== Node Selection & Playback =====
   function renderNodeStrip() {
     if (!model || !selected || !model.byId.has(selected)) {
-      $('nodeTitle').textContent = isCustomImport ? '已导入本地目录图（纯浏览器内存渲染）' : '点击任意节点或小机器人查看详情';
-      $('nodeSub').textContent = model ? `共 ${num(model.nodes.length)} 个节点 · ${model.roots.length} 座岛屿 · 拖动旋转 / 滚轮缩放 / 点击「▷ 巡游」自由操控` : '';
+      const m = model?.raw?.meta;
+      $('nodeTitle').textContent = isCustomImport
+        ? '已导入本地目录图（纯浏览器内存渲染）'
+        : currentDataset === 'real-sanitized' && m
+          ? `本机真实扫描脱敏样例（抽样自 ${num(m.source_total_dirs)} 目录 · 零私人路径）`
+          : '点击任意节点或小机器人查看详情';
+      $('nodeSub').textContent = model ? `当前展示 ${num(model.nodes.length)} 节点 · ${model.roots.length} 个根区 · 拖动旋转 / 滚轮缩放 / 点击「▷ 巡游」自由操控` : '';
       $('nodeFocusBtn').disabled = true;
       $('nodeStarBtn').disabled = true;
       $('nodeStarBtn').textContent = '☆ 收藏';
@@ -1137,8 +1145,9 @@
     const n = model.byId.get(selected);
     const ev = model.events.get(selected);
     const saved = bookmarks.has(selected);
+    const prefix = currentDataset === 'real-sanitized' && !isCustomImport ? '脱敏路径 ' : '路径 ';
     $('nodeTitle').textContent = `${n.folder} · ${n.area}`;
-    $('nodeSub').textContent = `路径 ${n.path} · 第 #${ev.seq} 步由 ${ev.worker} 途经 · 子树 ${num(model.sizes.get(n.id))} 节点`;
+    $('nodeSub').textContent = `${prefix}${n.path} · 第 #${ev.seq} 步由 ${ev.worker} 途经 · 子树 ${num(model.sizes.get(n.id))} 节点`;
     $('nodeFocusBtn').disabled = false;
     $('nodeFocusBtn').textContent = focus === selected ? '返回全局' : '查看子树';
     $('nodeStarBtn').disabled = false;
@@ -1254,7 +1263,12 @@
       renderCoverage();
     }
     $('clearFocusBtn').hidden = !focus || mode === 'cover';
-    $('viewLabel').textContent = mode === 'knowledge' ? '知识线索视图' : focus ? `${nodeName(focus)} · 子树` : (isCustomImport ? '本地导入图谱' : '示例知识群岛');
+    const defaultLabel = isCustomImport
+      ? '本地导入图谱'
+      : currentDataset === 'real-sanitized'
+        ? '本机脱敏样例（抽样自 45,347 目录）'
+        : '示例知识群岛';
+    $('viewLabel').textContent = mode === 'knowledge' ? '知识线索视图' : focus ? `${nodeName(focus)} · 子树` : defaultLabel;
     refreshMatches();
     renderTree();
     renderCrewBar();
@@ -1279,10 +1293,30 @@
     b.textContent = touchEnabled ? '触点动效：开' : '触点动效：关';
   }
 
+  function selectDataset(kind) {
+    currentDataset = kind === 'creative-demo' ? 'creative-demo' : 'real-sanitized';
+    for (const btn of document.querySelectorAll('[data-dataset-pick]')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.datasetPick === currentDataset));
+    }
+    const snap = currentDataset === 'real-sanitized' && SS
+      ? SS.buildSanitizedSnapshot()
+      : DG.createDemoSnapshot();
+    loadSnapshot(snap, false);
+  }
+
+  for (const btn of document.querySelectorAll('[data-dataset-pick]')) {
+    btn.onclick = () => selectDataset(btn.dataset.datasetPick);
+  }
+
   // ===== Load Snapshot =====
   function loadSnapshot(raw, custom = false) {
     roamCtrl.stop();
     isCustomImport = custom;
+    if (custom) {
+      for (const btn of document.querySelectorAll('[data-dataset-pick]')) {
+        btn.setAttribute('aria-pressed', 'false');
+      }
+    }
     model = M.snapshot(raw);
     geometry = M.projection(model);
     cursor = model.trail.length;
@@ -1290,7 +1324,7 @@
     playing = false;
     focus = null;
     selected = model.roots[0] || null;
-    expanded = new Set(model.roots.slice(0, 2));
+    expanded = new Set(model.roots.slice(0, 1));
     matchCache = null;
     sceneCache = null;
     baseKey = null;
@@ -1298,7 +1332,7 @@
 
     const areaSel = $('areaFilter');
     areaSel.replaceChildren(
-      new Option('全部岛屿', ''),
+      new Option('全部分区', ''),
       ...[...new Set(model.nodes.map(n => n.area))].sort().map(v => new Option(v, v))
     );
     $('scrub').max = String(model.trail.length);
@@ -1501,6 +1535,8 @@
     const q = cmdInput.value.trim().toLowerCase();
     const items = [
       { kind: 'cmd', label: '▷ 开始 / 退出小蜘蛛巡游', sub: '在图谱中用鼠标或 WASD 自由操控', run: () => { setView('graph'); roamCtrl.active ? roamCtrl.stop() : roamCtrl.start(); } },
+      { kind: 'cmd', label: '切换到本机脱敏样例 (1,096 节点)', sub: '抽样自真实 45,347 目录多盘扫描 · 全量白名单脱敏', run: () => { setView('graph'); selectDataset('real-sanitized'); } },
+      { kind: 'cmd', label: '切换到奇想群岛样例 (87 节点)', sub: '5 座轻量创意主题知识群岛', run: () => { setView('graph'); selectDataset('creative-demo'); } },
       { kind: 'cmd', label: '切换 2D / 3D 图谱视图', sub: '体验三维星图旋转', run: () => { setView('graph'); setDimension(dimension === 2 ? 3 : 2); } },
       { kind: 'cmd', label: '打开小机器人皮肤市场 (9款免费)', sub: '试穿小墨、星芒、极光水母、日蚀环、樱花与 4 款机器人', run: () => setView('skins') },
       { kind: 'cmd', label: '查看纯娱乐边界与默认关闭清单', sub: '确认扫盘与后台工作功能默认关闭', run: () => setView('play-mode') },
@@ -1584,7 +1620,7 @@
   // ===== Local Read-Only JSON Import (Pure Browser Memory) =====
   const fileInput = $('jsonImportInput');
   $('importJsonBtn').onclick = () => fileInput.click();
-  $('resetDemoBtn').onclick = () => loadSnapshot(DG.createDemoSnapshot(), false);
+  $('resetDemoBtn').onclick = () => selectDataset(currentDataset);
 
   fileInput.onchange = async () => {
     const file = fileInput.files?.[0];
@@ -1969,7 +2005,7 @@
 
   // ===== Boot =====
   applyTheme(theme, false);
-  loadSnapshot(DG.createDemoSnapshot(), false);
+  selectDataset('real-sanitized');
   syncTouchBtn();
 
   const initialHash = location.hash.replace(/^#/, '');

@@ -17,7 +17,7 @@ Open the static web playground right in your browser to explore a 2D/3D constell
 
 | Capability | Default | Notes |
 | :--- | :---: | :--- |
-| **2D / 3D Interactive Knowledge Graph** | **ON** | Ships with 5 fictional creative islands (87 nodes), zoom/rotate, minimap, bookmarks & trail replay |
+| **2D / 3D Interactive Knowledge Graph** | **ON** | Defaults to a **1,096-node strictly desensitized topology** sampled from a real 45,347-directory 5-disk scan (allowlist-only generic names + anonymous aliases, zero private paths), plus a 1-click toggle to the 87-node Creative Islands demo |
 | **9 Free Procedural Skins & Fitting Room** | **ON** | 5 draggable spring-physics spirits (**Inkling**, **Spark**, **Aurora Jelly**, **Eclipse**, **Blossom**) + 4 8-leg IK robots (**Glaze**, **Porcelain**, **Ink**, **Original**) |
 | **Roam Mode (`▷ 巡游`)** | **ON** | Click the canvas or use WASD / arrow keys to wander across islands and touch nearby nodes |
 | **Local JSON Preview** | **ON (manual)** | Renders user-picked `spider-folders` JSON in browser memory only; never uploads |

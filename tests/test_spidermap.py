@@ -68,7 +68,7 @@ class TestSpiderMap(unittest.TestCase):
                 self.assertTrue(mode["read_only"])
                 self.assertEqual(mode["skins"], 9)
 
-            for path in ("/", "/web/play-app.js", "/web/swarm-motion.js", "/web/demo-graph.js", "/web/mascots.svg"):
+            for path in ("/", "/web/play-app.js", "/web/swarm-motion.js", "/web/demo-graph.js", "/web/sanitized-sample.js", "/web/mascots.svg"):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=3) as resp:
                     self.assertEqual(resp.status, 200)
                     self.assertGreater(len(resp.read()), 100)
@@ -164,6 +164,50 @@ class TestSpiderMap(unittest.TestCase):
             sidecar_path.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
             rc_bad = verify_folder_trail.main(["--dir", str(state)])
             self.assertEqual(rc_bad, 1)
+
+    def test_sanitized_sample_strict_allowlist_and_zero_leak(self):
+        import re
+
+        sample_js = (Path(__file__).resolve().parent.parent / "web" / "sanitized-sample.js").read_text(encoding="utf-8")
+        m = re.search(r"const PACK = (\{.*\});", sample_js)
+        self.assertIsNotNone(m, "PACK payload not found in sanitized-sample.js")
+        pack = json.loads(m.group(1))
+        rows = pack["rows"]
+        self.assertGreaterEqual(len(rows), 1000)
+
+        allow_generic = {
+            "src", "source", "docs", "doc", "documentation", "tests", "test", "scripts",
+            "assets", "public", "web", "server", "client", "api", "app", "apps", "cli",
+            "lib", "pkg", "packages", "modules", "components", "styles", "css", "js",
+            "images", "img", "icons", "fonts", "audio", "video", "media", "templates",
+            "tools", "utils", "config", "configs", "schemas", "data", "models", "notebooks",
+            "notes", "papers", "research", "knowledge", "wiki", "references", "guides",
+            "specs", "reports", "benchmarks", "evals", "fixtures", "examples", "demos",
+            "samples", "plugins", "skills", "workflows", "hooks", "prompts", "releases",
+            "archive", "drafts", "outputs", "evidence", "views", "pages", "routes",
+            "services", "core", "common", "shared", "types", "bin", "cmd", "internal",
+            "static", "locales", "i18n", "ui", "ux", "layout", "state", "store", "db",
+            "migrations", "figures", "charts", "tables", "slides", "design",
+            "themes", "presets", "rules", "agents", "mcp", "runtime", "engine", "viewer",
+        }
+        anon_re = re.compile(r"^(?:project|workspace|kb|topic|guide|module|suite|bundle|artifact|draft|dir)-\d+$")
+        root_names = {label for _, label in pack["roots"]}
+        for slug, label in pack["roots"]:
+            self.assertRegex(slug, r"^disk-[a-e]$")
+            self.assertRegex(label, r"^Disk-[A-E] · ")
+        for w in pack["workers"]:
+            self.assertRegex(w, r"^小蜘蛛-[A-F]$")
+
+        for idx, row in enumerate(rows):
+            p_idx, r_idx, folder, role_idx, cov_idx, w_idx, b_idx = row
+            self.assertLess(p_idx, idx, "Parent must appear before child in trail order")
+            if p_idx < 0:
+                self.assertIn(folder, root_names)
+            else:
+                self.assertTrue(
+                    folder in allow_generic or bool(anon_re.fullmatch(folder)),
+                    f"Non-allowlisted folder token leaked at row {idx}: {folder!r}",
+                )
 
     def test_no_personal_paths_in_repo(self):
         repo_root = Path(__file__).resolve().parent.parent
