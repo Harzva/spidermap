@@ -1270,7 +1270,7 @@
         $('nodeTitle').textContent = '点击任意节点或小机器人查看详情';
       }
       $('nodeSub').textContent = isKb && !isCustomImport && m && m.raw_records
-        ? `${num(m.raw_records)} raw / ${num(m.unique_records)} unique · ${m.dedup_overlap} 去重重叠 · ${m.cross_links} 跨库关联 · 默认纯娱乐零扫盘`
+        ? `${num(m.raw_records)} raw / ${num(m.unique_records)} unique · ${m.dedup_overlap} 去重重叠 · ${m.cross_links} 跨库关联 · 轻盈伴游 · 扫盘按需启用`
         : model
           ? `当前展示 ${num(model.nodes.length)} 节点 · ${model.roots.length} 个根区 · 拖动旋转 / 滚轮缩放 / 点击「▷ 巡游」自由操控`
           : '';
@@ -1710,7 +1710,7 @@
       { kind: 'cmd', label: '切换到轻量演示 (87 节点)', sub: '5 座轻量创意主题知识群岛', run: () => { setView('graph'); selectDataset('creative-demo'); } },
       { kind: 'cmd', label: '切换 2D / 3D 图谱视图', sub: '体验三维星图旋转', run: () => { setView('graph'); setDimension(dimension === 2 ? 3 : 2); } },
       { kind: 'cmd', label: '打开小机器人皮肤市场 (9款免费)', sub: '试穿小墨、星芒、极光水母、日蚀环、樱花与 4 款机器人', run: () => setView('skins') },
-      { kind: 'cmd', label: '查看纯娱乐边界与默认关闭清单', sub: '确认扫盘与后台工作功能默认关闭', run: () => setView('play-mode') },
+      { kind: 'cmd', label: '查看轻盈伴游边界与按需开关清单', sub: '扫描与后台能力默认待命，需要时命令行启用', run: () => setView('play-mode') },
       { kind: 'cmd', label: '切换浅色 / 深色主题', sub: 'Codex 灰浅色 · 高对比深色', run: () => applyTheme(theme === 'dark' ? 'light' : 'dark') }
     ];
     if (model) {

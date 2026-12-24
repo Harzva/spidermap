@@ -2,15 +2,15 @@
 
 **12-KB 知识星图、2D / 3D 交互拓扑 & 9 款免费小机器人游乐场（v0.5.0）。**
 
-默认以 **纯娱乐模式（Pure Play）** 运行——打开浏览器就能漫游 **12-KB Agent OS 知识星图**、**脱敏实扫版图（46,046 目录）** 与 **轻量演示**，也可以用 **3 条命令**把自己的本地扫描或 KB 清单变成同样干净的 2D/3D 脱敏星图。**所有本机目录扫描、后台监听、Agent 协同等「干活」功能默认全部关闭**，绝不私自碰你的磁盘。
+**干活交给命令行，小宠物只负责安静好看。** SpiderMap 是基于零依赖 Python CLI 的真实目录建图与知识星图工具；打开桌面宠物/网页端时，它默认轻盈安静——不私自扫盘、不常驻后台、不堆砌功能面板。你可以直接漫游 **12-KB Agent OS 知识星图** 与 **46,046 目录脱敏实扫版图**，也可以用 **3 条命令**把自己的扫描或 KB 清单变成同款 2D/3D 脱敏星图。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-191c1d.svg)](LICENSE)
 [![Version: v0.5.0](https://img.shields.io/badge/Version-v0.5.0-2563eb.svg)](VERSION)
-[![Mode: Pure Play Default](https://img.shields.io/badge/Mode-Pure%20Play%20Default-2563eb.svg)](https://harzva.github.io/spidermap/#play-mode)
+[![Mode: Light Companion](https://img.shields.io/badge/Mode-Light%20Companion-2563eb.svg)](https://harzva.github.io/spidermap/#play-mode)
 [![Zero Dependencies](https://img.shields.io/badge/Zero%20Deps-HTML5%20%2B%20Python%203.9%2B-191c1d.svg)](spidermap.py)
 [![Live Playground](https://img.shields.io/badge/Live-GitHub%20Pages-2563eb.svg)](https://harzva.github.io/spidermap/)
 
-**[打开在线游乐场（GitHub Pages）](https://harzva.github.io/spidermap/)** · **[直达 9 款免费皮肤市场](https://harzva.github.io/spidermap/#skins)** · **[查看默认关闭清单](https://harzva.github.io/spidermap/#play-mode)** · **[下载离线 ZIP](https://github.com/Harzva/spidermap/archive/refs/heads/main.zip)** · **[English README](README.en.md)**
+**[打开在线星图（GitHub Pages）](https://harzva.github.io/spidermap/)** · **[直达 9 款免费皮肤市场](https://harzva.github.io/spidermap/#skins)** · **[查看按需开关清单](https://harzva.github.io/spidermap/#play-mode)** · **[下载离线 ZIP](https://github.com/Harzva/spidermap/archive/refs/heads/main.zip)** · **[English README](README.en.md)**
 
 ![SpiderMap 2D/3D 交互式知识图谱与星芒小机器人实时触点互动](docs/screens/social-preview.png)
 
@@ -30,7 +30,7 @@ python3 -B spidermap.py export-constellation --state ./my-map --out my-starmap.j
 #    或结合 KB 注册表导出可直接发布到 GitHub Pages Fork 的 JS 模块：
 python3 -B spidermap.py export-constellation --kb-registry ./kb-registry.json --out web/kb-constellation.js --global-name SpiderKBConstellation
 
-# 3. 本地纯娱乐直开（也可直接把 my-starmap.json / foldermap.json 拖入「导入 JSON」）
+# 3. 本地直开（也可直接把 my-starmap.json / foldermap.json 拖入「导入 JSON」）
 python3 -B spidermap.py play --data my-starmap.json --open
 ```
 
@@ -62,9 +62,9 @@ python3 -B spidermap.py play --data my-starmap.json --open
 
 ---
 
-## 默认纯娱乐，不让你「干活」：功能开关边界
+## 干活交给命令行，小宠物只负责安静好看：功能边界
 
-SpiderMap v0.5.0 明确区分 **纯娱乐观赏体验** 与 **可选只读建图工具**；后者默认全部关闭，不主动启用就不会访问磁盘、不建后台、不写状态：
+SpiderMap v0.5.0 把 **干活工具（按需执行的 CLI）** 和 **桌面伴游（轻盈的 2D/3D 可视化界面）** 干净分开：后者不背负后台驻留与复杂操控，前者在需要时显式调用即可：
 
 | 能力模块 | 默认状态 | 说明 |
 | :--- | :---: | :--- |
@@ -94,7 +94,7 @@ SpiderMap v0.5.0 明确区分 **纯娱乐观赏体验** 与 **可选只读建图
 
 ---
 
-## 10 秒本地启动（纯娱乐模式）
+## 10 秒本地启动
 
 无需 `npm install`、无需任何第三方 Python 包（仅需 Python 3.9+ 标准库）：
 
@@ -103,7 +103,7 @@ SpiderMap v0.5.0 明确区分 **纯娱乐观赏体验** 与 **可选只读建图
 git clone https://github.com/Harzva/spidermap
 cd spidermap
 
-# 2. 启动本地纯娱乐 Web 端（仅环回只读静态服务，零扫盘、零干活）
+# 2. 启动本地 Web 端（仅环回只读静态服务，不私自扫盘、不常驻后台）
 python3 -B spidermap.py play --open
 
 # 3. 查看当前模式状态（确认 work_features_enabled = false）
@@ -115,17 +115,17 @@ python3 -B spidermap.py scan --demo
 
 ---
 
-## 给 Agent 的提示词（直接复制发送，默认不扫盘）
+## 给 Agent 的提示词（直接复制发送，扫描按需开启）
 
-把下面这段直接发给 **Dot**、Codex、Claude Code 或 Antigravity，即可在本地装好并停在纯娱乐模式：
+把下面这段直接发给 **Dot**、Codex、Claude Code 或 Antigravity，即可在本地装好并停在轻盈伴游态：
 
 ```text
 请在我已授权的本机环境安装并试用 SpiderMap（官方仓库：https://github.com/Harzva/spidermap）。
 
 1. 确认存放位置：先核对目标目录；若我未指定，先问我放在哪里。若已有同名目录不要覆盖；否则克隆到 spidermap。
-2. 先读规范：阅读 README.md、AGENTS.md 与 .agents/skills/spidermap/SKILL.md。保持默认纯娱乐模式（不传 --enable-work，不扫描任何真实目录，不装全局依赖，不建后台任务）。
+2. 先读规范：阅读 README.md、AGENTS.md 与 .agents/skills/spidermap/SKILL.md。未收到明确扫描授权前保持默认静默（不传 --enable-work，不扫描任何真实目录，不装全局依赖，不建后台任务）。
 3. 离线验收：运行 python3 -B -m unittest discover -s tests、python3 -B spidermap.py status 与 python3 -B spidermap.py scan --demo，确认 work_features_enabled 为 false 且测试全通过。
-4. 如实汇报并停在纯娱乐态：告诉我版本、测试结果，并提示我可以运行 python3 -B spidermap.py play --open 打开本地 2D/3D 12-KB 知识星图与 9 款小机器人游乐场。
+4. 如实汇报：告诉我版本、测试结果，并提示我可以运行 python3 -B spidermap.py play --open 打开本地 2D/3D 12-KB 知识星图与 9 款小机器人桌面伴游界面。
 ```
 
 ---
@@ -134,7 +134,7 @@ python3 -B spidermap.py scan --demo
 
 ```text
 spidermap/
-├── index.html                    GitHub Pages 与本地纯娱乐 Web 端入口（v0.5.0）
+├── index.html                    GitHub Pages 与本地轻盈伴游 Web 端入口（v0.5.0）
 ├── web/
 │   ├── play-app.js               2D/3D 图谱游乐场、三档数据集、导入/导出脱敏图、巡游、皮肤市场 SPA
 │   ├── play-style.css            Codex 灰浅色 + 高对比深色双主题样式
@@ -152,7 +152,7 @@ spidermap/
 ├── directory_policy.py           可选工作模式：会话/敏感目录排除策略
 ├── verify_folder_trail.py        离线物理父子链与轨迹验真器
 ├── docs/screens/                 真实实机验收截图
-├── .agents/skills/spidermap/     Agent 可直接加载的纯娱乐优先技能规范
+├── .agents/skills/spidermap/     Agent 可直接加载的伴游与按需扫描技能规范
 └── tests/                        单元测试、默认关闭守卫、隐私 fail-closed 与双数据集检查
 ```
 

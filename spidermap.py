@@ -1,7 +1,7 @@
-"""SpiderMap: interactive 2D/3D knowledge-graph & 9-robot playground (pure-play by default).
+"""SpiderMap: calm 2D/3D knowledge-graph companion & on-demand CLI mapper.
 
-All directory scanning and background work capabilities are DISABLED by default.
-Zero third-party dependencies (Python 3.9+ stdlib).
+All directory scanning and background capabilities stay OFF by default until
+explicitly requested with --enable-work. Zero third-party dependencies.
 """
 
 import argparse
@@ -498,10 +498,10 @@ def work_mode_enabled(explicit_flag=False):
 
 def _reject_work_mode(cmd_name):
     print(
-        f"工作模式默认已关闭（当前为纯娱乐模式，未执行 {cmd_name}，未访问任何本机目录）。\n"
-        "体验 2D/3D 知识图谱与 9 款小机器人：python3 -B spidermap.py play --open\n"
+        f"目录扫描默认待命（桌面伴游端不私自访问磁盘，未执行 {cmd_name}）。\n"
+        "打开轻盈 2D/3D 伴游界面：python3 -B spidermap.py play --open\n"
         "查看虚构示例快照：python3 -B spidermap.py scan --demo\n"
-        f"如确需启用受限的只读目录扫描，请显式追加 --enable-work（或设置 {WORK_ENV_VAR}=1）。",
+        f"如需执行受限的只读目录扫描，请显式追加 --enable-work（或设置 {WORK_ENV_VAR}=1）。",
         file=sys.stderr,
     )
     return EXIT_WORK_DISABLED
@@ -596,7 +596,7 @@ def create_play_server(port=8765, host="127.0.0.1", custom_data_path=None):
 
         def do_POST(self):
             body = json.dumps(
-                {"error": "play_mode_read_only", "message": "Pure Play mode exposes no write or work endpoints."},
+                {"error": "play_mode_read_only", "message": "Companion view is read-only and exposes no write endpoints."},
                 ensure_ascii=False,
             ).encode("utf-8")
             self._send(405, body, "application/json; charset=utf-8")
@@ -623,7 +623,7 @@ def run_play(port=8765, open_browser=False, custom_data_path=None):
         )
         return 1
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"SpiderMap v{VERSION} · 纯娱乐模式（工作与扫盘功能默认关闭）", flush=True)
+    print(f"SpiderMap v{VERSION} · 轻盈伴游端（目录扫描与后台能力按需启用）", flush=True)
     if custom_data_path is not None:
         print("已挂载单文件只读星图快照：/api/custom-data", flush=True)
     print(f"打开 Web 游乐场：{url}", flush=True)
@@ -651,12 +651,12 @@ class Parser(argparse.ArgumentParser):
 def main(argv=None):
     parser = Parser(
         prog="spidermap.py",
-        description="SpiderMap（小蜘蛛）：2D/3D 交互知识图谱与 9 款小机器人游乐场（默认纯娱乐，扫盘与工作能力默认关闭）",
+        description="SpiderMap（小蜘蛛）：干活交给命令行，小宠物只负责安静好看（扫描能力按需开启）",
         allow_abbrev=False,
     )
     sub = parser.add_subparsers(dest="cmd", required=False)
 
-    p_play = sub.add_parser("play", help="启动本地纯娱乐 Web 端（2D/3D 知识图谱 + 9 款小机器人皮肤市场，零扫盘）")
+    p_play = sub.add_parser("play", help="启动本地轻盈伴游 Web 端（2D/3D 星图 + 9 款免费小机器人）")
     p_play.add_argument("--port", type=int, default=8765, help="监听环回端口，默认 8765")
     p_play.add_argument("--open", action="store_true", help="启动后自动用默认浏览器打开")
     p_play.add_argument("--data", default=None, help="可选：挂载单个只读 .json 星图快照（≤ 10 MiB，经 /api/custom-data 提供）")
@@ -677,7 +677,7 @@ def main(argv=None):
 
     p_scan = sub.add_parser("scan", help="虚构示例快照（--demo）或可选只读目录快照（默认关闭，需 --enable-work）")
     target = p_scan.add_mutually_exclusive_group(required=True)
-    target.add_argument("--demo", action="store_true", help="仅输出虚构样本（纯娱乐，不访问磁盘）")
+    target.add_argument("--demo", action="store_true", help="仅输出虚构示例（不访问磁盘）")
     target.add_argument("root", nargs="?", help="已授权的本机项目目录（需 --enable-work）")
     p_scan.add_argument("--depth", type=int, help="深度 1-5，默认 2")
     p_scan.add_argument("--limit", type=int, help="目录数 1-500，默认 60")
@@ -710,7 +710,7 @@ def main(argv=None):
                     "work_features_enabled": work_mode_enabled(False),
                     "web_playground": "index.html",
                     "skins": 9,
-                    "hint": "运行 python3 -B spidermap.py play --open 打开本地纯娱乐 Web 端（所有扫盘与后台功能默认关闭）。",
+                    "hint": "运行 python3 -B spidermap.py play --open 打开轻盈伴游端（扫描与后台功能按需启用）。",
                 }
             )
             return 0

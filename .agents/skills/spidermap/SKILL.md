@@ -1,13 +1,13 @@
 ---
 name: spidermap
-description: Launch SpiderMap's pure-play 2D/3D interactive knowledge graph and 9 free procedural robot skins (zero dependencies, work/scanning disabled by default). Only enables folder-only directory mapping when the user explicitly opts in with --enable-work.
+description: Launch SpiderMap's calm 2D/3D knowledge-graph companion & export desensitized star-maps (zero deps, heavy lifting in CLI, scanning opt-in via --enable-work).
 ---
 
 # SpiderMap Skill
 
-SpiderMap v0.3.0 runs in **Pure Play mode by default** — all disk-scanning and background work capabilities are disabled unless the user explicitly requests them.
+SpiderMap v0.5.0 separates real directory mapping (on-demand CLI) from the calm desktop companion (lightweight 2D/3D web UI with zero background daemons or noisy panels).
 
-## Default Pure-Play Commands (Safe, Zero Disk Access)
+## Default Safe Commands (Zero Surprise Disk Access)
 
 1. **Check mode status** (verifies `work_features_enabled: false`):
    ```sh
@@ -17,7 +17,12 @@ SpiderMap v0.3.0 runs in **Pure Play mode by default** — all disk-scanning and
    ```sh
    python3 -B spidermap.py play --open
    ```
-3. **Fictional demo snapshot JSON**:
+3. **Export a strictly desensitized star-map from an existing scan (read-only, no `--enable-work`)**:
+   ```sh
+   python3 -B spidermap.py export-constellation --state ./state --out my-starmap.json
+   python3 -B spidermap.py play --data my-starmap.json --open
+   ```
+4. **Fictional demo snapshot JSON**:
    ```sh
    python3 -B spidermap.py scan --demo
    ```

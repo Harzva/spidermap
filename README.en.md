@@ -1,16 +1,16 @@
 # SpiderMap
 
-**Interactive 2D/3D 12-KB Knowledge Constellation, Desensitized Directory Topology & 9 Free Procedural Little Robots Playground (`v0.5.0`) — Pure Play by Default.**
+**Interactive 2D/3D 12-KB Knowledge Constellation, Desensitized Directory Topology & 9 Free Procedural Little Robots (`v0.5.0`) — Heavy Lifting in the CLI, Calm Companion on Your Screen.**
 
-Open the static web playground right in your browser to explore the **12-KB Agent OS knowledge constellation**, an **expanded desensitized 46,046-directory topology sample**, and a **lightweight creative demo**, or turn your own folder scan / KB registry into the exact same orbital 2D/3D star-map in **3 commands**. **All disk-scanning, background watching, and agent work capabilities are DISABLED by default** — zero telemetry, zero background daemons, zero surprise filesystem access.
+SpiderMap builds real directory maps and knowledge constellations through its zero-dependency Python CLI. The desktop companion / web view intentionally stays light and distraction-free — zero background daemons, zero surprise disk access, zero noisy control panels. Explore the **12-KB Agent OS knowledge constellation** and an **expanded desensitized 46,046-directory topology sample** right in your browser, or turn your own scan / KB registry into the exact same orbital 2D/3D star-map in **3 commands**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-191c1d.svg)](LICENSE)
 [![Version: v0.5.0](https://img.shields.io/badge/Version-v0.5.0-2563eb.svg)](VERSION)
-[![Mode: Pure Play Default](https://img.shields.io/badge/Mode-Pure%20Play%20Default-2563eb.svg)](https://harzva.github.io/spidermap/#play-mode)
+[![Mode: Light Companion](https://img.shields.io/badge/Mode-Light%20Companion-2563eb.svg)](https://harzva.github.io/spidermap/#play-mode)
 [![Zero Dependencies](https://img.shields.io/badge/Zero%20Deps-HTML5%20%2B%20Python%203.9%2B-191c1d.svg)](spidermap.py)
 [![Live Playground](https://img.shields.io/badge/Live-GitHub%20Pages-2563eb.svg)](https://harzva.github.io/spidermap/)
 
-**[Open Live Playground](https://harzva.github.io/spidermap/)** · **[9 Free Robot Skins](https://harzva.github.io/spidermap/#skins)** · **[Work-Off Boundary](https://harzva.github.io/spidermap/#play-mode)** · **[中文 README](README.md)**
+**[Open Live Star-Map](https://harzva.github.io/spidermap/)** · **[9 Free Robot Skins](https://harzva.github.io/spidermap/#skins)** · **[On-Demand Boundary](https://harzva.github.io/spidermap/#play-mode)** · **[中文 README](README.md)**
 
 ![SpiderMap interactive 2D/3D knowledge graph with live Spark creatures](docs/screens/social-preview.png)
 
@@ -28,7 +28,7 @@ python3 -B spidermap.py export-constellation --state ./my-map --out my-starmap.j
 #    Or publish directly to your GitHub Pages fork from a KB registry:
 python3 -B spidermap.py export-constellation --kb-registry ./kb-registry.json --out web/kb-constellation.js --global-name SpiderKBConstellation
 
-# 3. Launch locally in Pure Play mode (or drop my-starmap.json into the live site via "导入 JSON")
+# 3. Launch locally (or drop my-starmap.json into the live site via "导入 JSON")
 python3 -B spidermap.py play --data my-starmap.json --open
 ```
 
@@ -44,7 +44,9 @@ python3 -B spidermap.py play --data my-starmap.json --open
 | **Expanded Real-Scan Topology** (`web/sanitized-sample.js`) | 1-click | **1,319 nodes across 8 anonymized zones** sampled from an expanded **46,046-dir / 20,531-checked / 21-root / 3,395-run** local scan (up from `45,347 / 20,243 / 5` roots in v0.3.1: `+699` dirs, `+288` checked, `+16` roots, `+80` colony signals) | Strict allowlist-only names (`Zone-A..H` + generic/synthetic aliases), zero private paths |
 | **Lightweight Demo** (`web/demo-graph.js`) | 1-click | **87 nodes** across 5 fictional creative knowledge islands | Purely fictional sandbox |
 
-## Pure Play by Default (Work Features OFF)
+## Light Companion, On-Demand Scanning
+
+SpiderMap separates real directory mapping (on-demand CLI) from the calm desktop companion (static 2D/3D UI):
 
 | Capability | Default | Notes |
 | :--- | :---: | :--- |

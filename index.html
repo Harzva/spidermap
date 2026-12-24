@@ -4,11 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SpiderMap（小蜘蛛）— 12-KB 知识星图、2D/3D 拓扑与 9 款小机器人游乐场</title>
-  <meta name="description" content="SpiderMap v0.5.0 纯娱乐交互 Web 端：12-KB Agent OS 知识星图、46,046 目录真实脱敏拓扑、一键导入导出脱敏星图与 9 款免费小机器人皮肤市场。默认关闭所有扫盘与后台工作功能，开箱即玩。" />
+  <meta name="description" content="SpiderMap v0.5.0：干活交给命令行，小宠物只负责安静好看。内置 12-KB Agent OS 知识星图、46,046 目录真实脱敏拓扑、一键导入导出脱敏星图与 9 款免费小机器人皮肤，扫盘与后台功能按需启用。" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://harzva.github.io/spidermap/" />
   <meta property="og:title" content="SpiderMap（小蜘蛛）— 12-KB 知识星图 & 9 款小机器人游乐场" />
-  <meta property="og:description" content="默认纯娱乐模式（不扫盘、不驻留、不干活）：12-KB 知识星图、一键导出/导入脱敏星图、46,046 目录脱敏拓扑、9 款免费可拖拽小机器人皮肤。" />
+  <meta property="og:description" content="干活交给命令行，小宠物只负责安静好看：12-KB 知识星图、一键导出/导入脱敏星图、46,046 目录脱敏拓扑与 9 款免费可拖拽小机器人，扫描按需开启。" />
   <meta property="og:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://harzva.github.io/spidermap/docs/screens/social-preview.png" />
@@ -55,12 +55,12 @@
         </span>
         <div class="brand-text">
           <div class="brand-title">SpiderMap</div>
-          <div class="brand-sub">小蜘蛛游乐场 · v0.5.0</div>
+          <div class="brand-sub">轻盈伴游 · v0.5.0</div>
         </div>
       </div>
 
-      <button type="button" class="mode-pill" data-view-nav="play-mode" title="查看纯娱乐模式与默认关闭的工作功能清单">
-        <span style="display:inline-flex;align-items:center;gap:6px"><i class="mode-dot" aria-hidden="true"></i>纯娱乐模式 · 不干活</span>
+      <button type="button" class="mode-pill" data-view-nav="play-mode" title="查看桌面宠物边界与按需扫描开关">
+        <span style="display:inline-flex;align-items:center;gap:6px"><i class="mode-dot" aria-hidden="true"></i>轻盈伴游 · 按需扫描</span>
         <span aria-hidden="true">›</span>
       </button>
 
@@ -74,7 +74,7 @@
           <span class="nav-badge">9 免费</span>
         </button>
         <button type="button" class="nav-item" data-view-nav="play-mode">
-          <span>默认关闭功能清单</span>
+          <span>按需开关清单</span>
           <span class="nav-badge">OFF</span>
         </button>
       </nav>
@@ -295,18 +295,18 @@
         </div>
       </section>
 
-      <!-- VIEW 3: PURE ENTERTAINMENT MODE & DEFAULT-OFF WORK BOUNDARY -->
-      <section id="view-play-mode" class="view-panel" aria-label="纯娱乐模式与默认关闭清单">
+      <!-- VIEW 3: LIGHTWEIGHT COMPANION & ON-DEMAND CLI BOUNDARY -->
+      <section id="view-play-mode" class="view-panel" aria-label="轻盈桌面宠物与按需扫描清单">
         <div class="boundary-wrap">
           <div class="boundary-hero">
-            <p class="boundary-eyebrow">PURE PLAY BY DEFAULT · v0.5.0</p>
-            <h1>纯娱乐优先：只陪你玩图谱，默认不替你干活</h1>
-            <p>SpiderMap v0.5.0 已将所有涉及本机目录扫描、文件监视、Agent 协同与后台驻留的「工作功能」默认关闭。新增只读 <code>export-constellation</code> 与 <code>play --data</code>，让你一键把自己的目录或 KB 清单变成同样干净的 2D/3D 脱敏星图。</p>
+            <p class="boundary-eyebrow">LIGHT COMPANION · ON-DEMAND CLI · v0.5.0</p>
+            <h1>干活交给命令行，小宠物只负责安静好看</h1>
+            <p>SpiderMap 一直在认真整理真实的目录结构与知识星图——但作为桌面伴游，它不需要背负沉重的功能面板或后台常驻进程。目录扫描与后台能力默认静默待命，需要时用一条命令行（<code>--enable-work</code> / <code>export-constellation</code>）按需启用即可。</p>
           </div>
 
           <div class="boundary-cols">
             <div class="boundary-col">
-              <h2>默认开启 · 纯娱乐体验 <span class="tag-on">默认 ON</span></h2>
+              <h2>默认开启 · 轻盈陪伴 <span class="tag-on">默认 ON</span></h2>
               <ul class="boundary-list">
                 <li>
                   <strong>12-KB Agent OS 知识星图（332 节点 · 默认）</strong>
@@ -332,7 +332,7 @@
             </div>
 
             <div class="boundary-col">
-              <h2>默认关闭 · 干活与后台能力 <span class="tag-off">默认 OFF</span></h2>
+              <h2>按需开启 · 扫描与后台 <span class="tag-off">默认 OFF</span></h2>
               <ul class="boundary-list">
                 <li>
                   <strong>本机目录扫描（scan &lt;dir&gt;）</strong>
